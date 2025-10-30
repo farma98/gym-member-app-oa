@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class M_Gym extends Model
+{
+	use HasFactory;
+
+	// Nama tabel jika tidak mengikuti konvensi Laravel
+	protected $table = 'tbl_gyms';
+
+	// Primary key (default 'id')
+	protected $primaryKey = 'id';
+
+	// Mass assignable fields
+	protected $fillable = [
+		'city_id',
+		'name',
+		'address',
+		'phone',
+		'email',
+		'website',
+		'opening_time',
+		'closing_time',
+		'logo_path',
+		'latitude',
+		'longitude',
+		'is_active',
+		'created_by',
+		'updated_by',
+	];
+
+	// Casting fields
+	protected $casts = [
+		'opening_time' => 'datetime',
+		'closing_time' => 'datetime',
+		'is_active' => 'boolean',
+	];
+
+	/**
+	 * Relasi ke City
+	 */
+	public function city()
+	{
+		return $this->belongsTo(M_City::class, 'city_id');
+	}
+
+	/**
+	 * Relasi ke User yang membuat Gym
+	 */
+	public function creator()
+	{
+		return $this->belongsTo(M_User::class, 'created_by');
+	}
+
+	/**
+	 * Relasi ke User yang mengubah Gym
+	 */
+	public function updater()
+	{
+		return $this->belongsTo(M_User::class, 'updated_by');
+	}
+
+	/**
+	 * Relasi ke Staffs
+	 */
+	public function staffs()
+	{
+		return $this->hasMany(M_GymStaff::class, 'gym_id');
+	}
+
+	/**
+	 * Relasi ke ProfitSharings
+	 */
+	public function profitSharings()
+	{
+		return $this->hasMany(M_ProfitSharing::class, 'gym_id');
+	}
+
+	/**
+	 * Relasi ke Reviews
+	 */
+	public function reviews()
+	{
+		return $this->hasMany(M_GymReview::class, 'gym_id');
+	}
+
+	/**
+	 * Relasi ke PlanGyms
+	 */
+	public function planGyms()
+	{
+		return $this->hasMany(M_PlanGym::class, 'gym_id');
+	}
+
+	/**
+	 * Relasi ke TransactionProfits
+	 */
+	public function transactionProfits()
+	{
+		return $this->hasMany(M_TransactionProfit::class, 'gym_id');
+	}
+}

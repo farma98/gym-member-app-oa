@@ -1,0 +1,46 @@
+# Laravel & PHP
+/vendor
+/node_modules
+/storage/*.key
+/storage/pail
+/storage/logs
+/storage/framework/cache
+/storage/framework/sessions
+/storage/framework/views
+/public/storage
+/public/build
+/public/hot
+/public/uploads
+
+# Environment & config
+.env
+.env.*
+!.env.example
+Homestead.json
+Homestead.yaml
+auth.json
+
+# PHPUnit & Testing
+.phpunit.result.cache
+/.phpunit.cache
+
+# PHP tools
+.phpactor.json
+
+# Editor / IDE
+/.idea
+/.vscode
+/.fleet
+/.nova
+/.zed
+
+# Package managers
+npm-debug.log
+yarn-error.log
+pnpm-debug.log
+
+# Backups or local overrides
+.env.backup
+
+# Misc
+/public/mix-manifest.json
