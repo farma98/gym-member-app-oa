@@ -19,6 +19,7 @@ class M_PlanGym extends Model
 	protected $fillable = [
 		'plan_id',
 		'gym_id',
+		'pg_is_active',
 		'created_by',
 		'updated_by',
 	];
