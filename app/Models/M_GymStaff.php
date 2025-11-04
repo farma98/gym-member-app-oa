@@ -19,14 +19,14 @@ class M_GymStaff extends Model
 	protected $fillable = [
 		'user_id',
 		'gym_id',
-		'is_active',
+		'gs_is_active',
 		'created_by',
 		'updated_by',
 	];
 
 	// Casting fields
 	protected $casts = [
-		'is_active' => 'boolean',
+		'gs_is_active' => 'boolean',
 	];
 
 	/**
