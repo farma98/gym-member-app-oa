@@ -19,6 +19,7 @@ class M_User extends Authenticatable
 	// Mass assignable fields
 	protected $fillable = [
 		'role_id',
+		'province_id',
 		'city_id',
 		'name',
 		'username',
