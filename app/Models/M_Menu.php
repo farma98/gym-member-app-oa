@@ -17,8 +17,8 @@ class M_Menu extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
-		'name',
-		'link',
+		'a_name',
+		'a_link',
 		'a_menu',
 		'a_read',
 		'a_create',
