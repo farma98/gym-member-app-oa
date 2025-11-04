@@ -17,43 +17,34 @@ class M_ProfitSharing extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
-		'gym_id',
-		'plan_id',
-		'app_percentage',
-		'app_flat_fee',
-		'gym_percentage',
-		'gym_flat_fee',
-		'status',
-		'start_date',
-		'end_date',
+		'plan_gym_id',
+		'ps_app_percentage',
+		'ps_app_flat_fee',
+		'ps_gym_percentage',
+		'ps_gym_flat_fee',
+		'ps_status',
+		// 'ps_start_date',
+		// 'ps_end_date',
 		'created_by',
 		'updated_by',
 	];
 
 	// Casting fields ke tipe yang sesuai
 	protected $casts = [
-		'app_percentage' => 'decimal:2',
-		'app_flat_fee' => 'integer',
-		'gym_percentage' => 'decimal:2',
-		'gym_flat_fee' => 'integer',
-		'start_date' => 'datetime',
-		'end_date' => 'datetime',
+		'ps_app_percentage' => 'decimal:2',
+		'ps_app_flat_fee' => 'integer',
+		'ps_gym_percentage' => 'decimal:2',
+		'ps_gym_flat_fee' => 'integer',
+		// 'ps_start_date' => 'datetime',
+		// 'ps_end_date' => 'datetime',
 	];
 
 	/**
-	 * Relasi ke Gym
+	 * Relasi ke Plan Gym
 	 */
-	public function gym()
+	public function plangGym()
 	{
-		return $this->belongsTo(M_Gym::class, 'gym_id');
-	}
-
-	/**
-	 * Relasi ke Plan
-	 */
-	public function plan()
-	{
-		return $this->belongsTo(M_Plan::class, 'plan_id');
+		return $this->belongsTo(M_PlanGym::class, 'plan_gym_id');
 	}
 
 	/**
@@ -77,6 +68,6 @@ class M_ProfitSharing extends Model
 	 */
 	public function transactionProfits()
 	{
-		return $this->hasMany(M_TransactionProfit::class, 'profit_sharing_id');
+		return $this->hasMany(M_ProfitSharing::class, 'profit_sharing_id');
 	}
 }
