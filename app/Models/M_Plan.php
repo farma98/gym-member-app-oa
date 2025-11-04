@@ -17,23 +17,25 @@ class M_Plan extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
-		'name',
-		'type',
-		'description',
-		'credit_amount',
-		'duration_days',
-		'price',
-		'is_active',
+		'pl_name',
+		'pl_type',
+		'pl_description',
+		'pl_credit_amount',
+		'pl_duration_month',
+		'pl_valid_day',
+		'pl_price',
+		'pl_is_active',
 		'created_by',
 		'updated_by',
 	];
 
 	// Casting fields
 	protected $casts = [
-		'credit_amount' => 'integer',
-		'duration_days' => 'integer',
-		'price' => 'decimal:2',
-		'is_active' => 'boolean',
+		'pl_credit_amount' => 'integer',
+		'pl_duration_month',
+		'pl_valid_day' => 'integer',
+		'pl_price' => 'decimal:2',
+		'pl_is_active' => 'boolean',
 	];
 
 	/**
