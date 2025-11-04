@@ -18,8 +18,9 @@ class S_Role extends Seeder
 
 		foreach ($roles as $role) {
 			DB::table('tbl_roles')->insert([
-				'name' => $role,
-				'description' => 'Ini Adalah Role : ' . $role,
+				'r_name' => $role,
+				'r_level' => 2,
+				'r_description' => 'Ini Adalah Role : ' . $role,
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);

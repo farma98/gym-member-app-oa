@@ -28,8 +28,8 @@ class S_Menu extends Seeder
 
 		foreach ($menus as $menu) {
 			DB::table('tbl_menus')->insert([
-				'name' => $menu['name'],
-				'link' => $menu['link'],
+				'a_name' => $menu['name'],
+				'a_link' => $menu['link'],
 				'a_menu' => true,
 				'a_read' => true,
 				'a_create' => true,

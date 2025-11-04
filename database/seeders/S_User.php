@@ -17,11 +17,13 @@ class S_User extends Seeder
 	{
 		// Ambil ID role dan city
 		$roleId = DB::table('tbl_roles')->where('name', 'Applicator')->value('id');
+		$provinceId = DB::table('tbl_provincies')->where('name', 'Jakarta')->value('id');
 		$cityId = DB::table('tbl_cities')->where('name', 'Jakarta Utara')->value('id');
 
 		// Insert user admin pertama
 		DB::table('tbl_users')->insertGetId([
 			'role_id' => $roleId,
+			'province_id' => $provinceId,
 			'city_id' => $cityId,
 			'name' => 'Applicator',
 			'username' => 'applicator',
@@ -32,7 +34,7 @@ class S_User extends Seeder
 			'birth_date' => '1990-01-01',
 			'gender' => 'male',
 			'photo' => null,
-			'status' => 'active',
+			'status' => 1,
 			'otp_code' => null,
 			'otp_expired_at' => null,
 			'last_login_at' => null,

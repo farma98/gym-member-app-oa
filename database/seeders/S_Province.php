@@ -18,7 +18,7 @@ class S_Province extends Seeder
 
 		foreach ($provincies as $province) {
 			DB::table('tbl_provincies')->insert([
-				'name' => $province,
+				'p_name' => $province,
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
