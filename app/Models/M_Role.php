@@ -17,8 +17,9 @@ class M_Role extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
-		'name',
-		'description',
+		'r_name',
+		'r_level',
+		'r_description',
 		'created_by',
 		'updated_by',
 	];
