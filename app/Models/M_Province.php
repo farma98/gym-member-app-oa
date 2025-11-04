@@ -17,7 +17,7 @@ class M_Province extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
-		'name',
+		'p_name',
 		'created_by',
 		'updated_by',
 	];
