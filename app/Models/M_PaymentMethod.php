@@ -17,10 +17,10 @@ class M_PaymentMethod extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
-		'name',
-		'description',
-		'photo',
-		'is_active',
+		'pm_name',
+		'pm_description',
+		'pm_photo',
+		'pm_is_active',
 		'created_by',
 		'updated_by',
 	];
