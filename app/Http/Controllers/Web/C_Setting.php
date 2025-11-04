@@ -3,16 +3,34 @@
 namespace App\Http\Controllers\Web;
 
 use App\Models\M_Setting;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class C_Setting
 {
+	public function __construct(Request $request)
+	{
+		$this->user = $request->user();
+	}
+
 	/**
 	 * Display a listing of the resource.
 	 */
 	public function index()
 	{
-		//
+		$user = $this->user;
+
+		$data['title'] = 'Menu Data System';
+		$data['data'] = M_Setting::where('id', 1)->first();
+		$data['breadcrumb'] = [
+			['name' => 'Dashboard', 'link' => route('dashboard')],
+			['name' => 'Setting', 'link' => ''],
+			['name' => 'System', 'link' => '']
+		];
+
+		return view('pages.home.setting.index', compact('user', 'data'));
 	}
 
 	/**
@@ -50,9 +68,71 @@ class C_Setting
 	/**
 	 * Update the specified resource in storage.
 	 */
-	public function update(Request $request, M_Setting $m_Setting)
+	public function update(Request $request, $id)
 	{
-		//
+		$data = M_Setting::find($id);
+
+		if (!$data) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Forbidden, Data not found!',
+			]);
+		}
+
+		try {
+			DB::beginTransaction();
+
+			$validator = Validator::make($request->all(), [
+				'st_name' => 'required|unique:tbl_settings,st_name,' . $data->id,
+				'st_phone' => 'required|unique:tbl_settings,st_phone,' . $data->id,
+				'st_email' => 'required|email|unique:tbl_settings,st_email,' . $data->id,
+				'st_website' => 'required|unique:tbl_settings,st_website,' . $data->id,
+				'st_address' => 'required',
+				'st_description' => 'required',
+			], [
+				'st_name.required' => 'Must Be Filled.',
+				'st_name.unique' => 'Name Cannot Be Same.',
+				'st_phone.required' => 'Must Be Filled.',
+				'st_phone.unique' => 'Phone Cannot Be Same.',
+				'st_email.required' => 'Must Be Filled.',
+				'st_email.unique' => 'Email Cannot Be Same.',
+				'st_website.required' => 'Must Be Filled.',
+				'st_website.unique' => 'Website Cannot Be Same.',
+				'st_address.required' => 'Must Be Filled.',
+				'st_description.required' => 'Must Be Filled.',
+			]);
+
+			if ($validator->fails()) {
+				return response()->json([
+					'status' => false,
+					'errors' => $validator->errors()
+				]);
+			}
+
+			$data->update([
+				'st_name' => $request->st_name,
+				'st_phone' => $request->st_phone,
+				'st_email' => $request->st_email,
+				'st_website' => $request->st_website,
+				'st_address' => $request->st_address,
+				'st_description' => $request->st_description,
+				'updated_by' => $request->user()->id,
+				'updated_at' => Carbon::now(),
+			]);
+
+			DB::commit();
+			return response()->json([
+				'status' => true,
+				'message' => "Data has been updated successfully."
+			], 200);
+		} catch (\Exception $e) {
+			DB::rollBack();
+			return response()->json([
+				'status' => false,
+				'message' => "Failed to update data",
+				'error' => $e->getMessage()
+			]);
+		}
 	}
 
 	/**

@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class Setting extends Model
+class M_Setting extends Model
 {
 	use HasFactory;
 
@@ -17,15 +17,14 @@ class Setting extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
-		'name',
-		'favicon',
-		'phone',
-		'email',
-		'address',
-		'website',
-		'description',
-		'logo',
-		'firebase_key',
+		'st_favicon',
+		'st_phone',
+		'st_email',
+		'st_address',
+		'st_website',
+		'st_description',
+		'st_logo',
+		'st_firebase_key',
 		'created_by',
 		'updated_by',
 	];
@@ -35,7 +34,7 @@ class Setting extends Model
 	 */
 	public function creator()
 	{
-		return $this->belongsTo(User::class, 'created_by');
+		return $this->belongsTo(M_User::class, 'created_by');
 	}
 
 	/**
@@ -43,6 +42,6 @@ class Setting extends Model
 	 */
 	public function updater()
 	{
-		return $this->belongsTo(User::class, 'updated_by');
+		return $this->belongsTo(M_User::class, 'updated_by');
 	}
 }
