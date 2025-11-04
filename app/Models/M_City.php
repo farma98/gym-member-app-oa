@@ -17,7 +17,7 @@ class M_City extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
-		'name',
+		'c_name',
 		'province_id',
 		'created_by',
 		'updated_by',
