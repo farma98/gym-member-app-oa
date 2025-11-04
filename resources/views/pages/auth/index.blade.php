@@ -67,14 +67,19 @@
                 <h4 class="mb-2">Welcome to Gym Member App! 👋</h4>
                 <p class="mb-4">Please sign-in to your account and start the adventure</p>
 
-                <form method="POST" action="{{ route('auth.login') }}" id="formLogin" class="mb-3">
-                    @csrf
-                    <div id="errors-list"></div>
+                <form x-data="loginForm()" @submit.prevent="submitForm" id="formLogin" class="mb-3">
+                    <div id="errors-list">
+                        <template x-for="(error, index) in errors" :key="index">
+                            <div class="alert alert-danger" x-text="error"></div>
+                        </template>
+                    </div>
+
                     <div class="mb-3">
                         <label for="email" class="form-label">Email or Username</label>
                         <input type="text" class="form-control" id="email" name="email"
-                            placeholder="Enter your email or username" autofocus />
+                            placeholder="Enter your email or username" x-model="email" autofocus />
                     </div>
+
                     <div class="mb-3 form-password-toggle">
                         <div class="d-flex justify-content-between">
                             <label class="form-label" for="password">Password</label>
@@ -84,18 +89,28 @@
                         </div>
                         <div class="input-group input-group-merge">
                             <input type="password" id="password" class="form-control" name="password"
-                                placeholder="&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;"
-                                aria-describedby="password" />
-                            <span class="input-group-text cursor-pointer"><i class="bx bx-hide"></i></span>
+                                placeholder="••••••••••••" aria-describedby="password" x-model="password" />
+                            <span class="input-group-text cursor-pointer" @click="togglePassword">
+                                <i :class="showPassword ? 'bx bx-show' : 'bx bx-hide'"></i>
+                            </span>
                         </div>
                     </div>
+
                     <div class="mb-3">
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="remember-me" />
+                            <input class="form-check-input" type="checkbox" id="remember-me" x-model="remember" />
                             <label class="form-check-label" for="remember-me"> Remember Me For 30 Days </label>
                         </div>
                     </div>
-                    <button class="btn btn-primary d-grid w-100" type="submit">Login</button>
+
+                    <button class="btn btn-primary d-grid w-100" type="submit" x-bind:disabled="loading">
+                        <template x-if="loading">
+                            <span class="spinner-border spinner-border-sm"></span>
+                        </template>
+                        <template x-if="!loading">
+                            <span>Login</span>
+                        </template>
+                    </button>
                 </form>
 
             </div>

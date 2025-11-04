@@ -175,29 +175,31 @@ class C_Auth
 				$sessionToken = Str::uuid()->toString();
 				$now = now();
 
-				DB::table('tbl_login_sessions')->insert([
-					'email' => $user->email,
-					'session_token' => $sessionToken,
-					'ip_address' => $request->ip(),
-					'user_agent' => $request->userAgent(),
-					'last_activity' => $now,
-					'expired_at' => $now->copy()->addMinutes(15)
-				]);
-
 				$user = DB::table('tbl_users')
 					->join('tbl_roles', 'tbl_users.role_id', '=', 'tbl_roles.id')
-					->select('tbl_users.*', 'tbl_roles.name as role_name')
+					->select('tbl_users.*', 'tbl_roles.r_name as role_name')
 					->where('tbl_users.email', $request->email)
 					->first();
 
-				Session::put('user', $user);
-				Session::put('session_token', $sessionToken);
-				Session::put('last_activity_time', time());
+				if ($user) {
+					DB::table('tbl_login_sessions')->insert([
+						'email' => $user->email,
+						'session_token' => $sessionToken,
+						'ip_address' => $request->ip(),
+						'user_agent' => $request->userAgent(),
+						'last_activity' => $now,
+						'expired_at' => $now->copy()->addMinutes(15)
+					]);
 
-				return response()->json([
-					'status' => true,
-					'message' => 'Login Successfully!'
-				]);
+					Session::put('user', $user);
+					Session::put('session_token', $sessionToken);
+					Session::put('last_activity_time', time());
+
+					return response()->json([
+						'status' => true,
+						'message' => 'Login Successfully!'
+					]);
+				}
 			}
 
 			return response()->json([
