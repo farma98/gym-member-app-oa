@@ -1,6 +1,6 @@
 <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
     <div class="app-brand demo">
-        <a href="index.html" class="app-brand-link">
+        <a href="{{ route('dashboard') }}" class="app-brand-link">
             <span class="app-brand-logo demo">
                 <svg width="26px" height="26px" viewBox="0 0 26 26" version="1.1" xmlns="http://www.w3.org/2000/svg"
                     xmlns:xlink="http://www.w3.org/1999/xlink">
@@ -90,13 +90,13 @@
             </a>
             <ul class="menu-sub">
                 <li class="menu-item {{ $page == 'province' ? 'active' : '' }}">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="Province">Province</div>
+                    <a href="{{ route('province') }}" class="menu-link">
+                        <div data-i18n="Province">Province <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
                 <li class="menu-item {{ $page == 'city' ? 'active' : '' }}">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="City">City</div>
+                    <a href="{{ route('city') }}" class="menu-link">
+                        <div data-i18n="City">City <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
             </ul>
@@ -108,18 +108,13 @@
             </a>
             <ul class="menu-sub">
                 <li class="menu-item {{ $page == 'area' ? 'active' : '' }}">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="Area">Area</div>
+                    <a href="{{ route('gym') }}" class="menu-link">
+                        <div data-i18n="Area">Area <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
                 <li class="menu-item {{ $page == 'staff' ? 'active' : '' }}">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="Staff">Staff</div>
-                    </a>
-                </li>
-                <li class="menu-item {{ $page == 'profit' ? 'active' : '' }}">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="Profit">Profit</div>
+                    <a href="{{ route('gym_staff') }}" class="menu-link">
+                        <div data-i18n="Staff">Staff <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
             </ul>
@@ -131,58 +126,65 @@
             </a>
             <ul class="menu-sub">
                 <li class="menu-item {{ $page == 'plan' ? 'active' : '' }}">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="Plan">Plan</div>
+                    <a href="{{ route('plan') }}" class="menu-link">
+                        <div data-i18n="Plan">Plan <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
-                <li class="menu-item {{ $page == 'gym' ? 'active' : '' }}">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="Gym">Gym</div>
+                <li class="menu-item {{ $page == 'plan_gym' ? 'active' : '' }}">
+                    <a href="{{ route('plan_gym') }}" class="menu-link">
+                        <div data-i18n="Gym">Gym <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                    </a>
+                </li>
+                <li class="menu-item {{ $page == 'profit' ? 'active' : '' }}">
+                    <a href="{{ route('profit_gym') }}" class="menu-link">
+                        <div data-i18n="Profit">Profit <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
             </ul>
         </li>
         <li class="menu-item">
-            <a href="#" class="menu-link {{ $page == 'payment' ? 'active' : '' }}">
+            <a href="{{ route('payment_method') }}"
+                class="menu-link {{ $page == 'payment_method' ? 'active' : '' }}">
                 <i class="menu-icon tf-icons bx bx-wallet"></i>
-                <div data-i18n="Payment Method">Payment Method</div>
+                <div data-i18n="Payment Method">Payment Method <i class="menu-icon tf-icons bx bx-badge-check"></i>
+                </div>
             </a>
         </li>
 
         <li class="menu-header small text-uppercase"><span class="menu-header-text">Lainnya</span></li>
-        <li class="menu-item">
+        <li class="menu-item {{ $submenu == 'management' ? 'open' : '' }}">
             <a href="#" class="menu-link menu-toggle">
                 <i class="menu-icon tf-icons bx bx-user"></i>
                 <div data-i18n="Management">Management</div>
             </a>
             <ul class="menu-sub">
-                <li class="menu-item">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="User">User</div>
+                <li class="menu-item {{ $page == 'user' ? 'active' : '' }}">
+                    <a href="{{ route('user') }}" class="menu-link">
+                        <div data-i18n="User">User <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
-                <li class="menu-item">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="Role">Role</div>
+                <li class="menu-item {{ $page == 'role' ? 'active' : '' }}">
+                    <a href="{{ route('role') }}" class="menu-link">
+                        <div data-i18n="Role">Role <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
             </ul>
         </li>
 
-        <li class="menu-item">
+        <li class="menu-item {{ $submenu == 'setting' ? 'open' : '' }}">
             <a href="#" class="menu-link menu-toggle">
                 <i class="menu-icon tf-icons bx bx-cog"></i>
-                <div data-i18n="Settings">Setting</div>
+                <div data-i18n="Settings">Setting <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
             </a>
             <ul class="menu-sub">
-                <li class="menu-item">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="Access">Access</div>
+                <li class="menu-item {{ $page == 'menu' ? 'active' : '' }}">
+                    <a href="{{ route('menu') }}" class="menu-link">
+                        <div data-i18n="Menu">Menu <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
-                <li class="menu-item">
-                    <a href="#" class="menu-link">
-                        <div data-i18n="System">System</div>
+                <li class="menu-item {{ $page == 'system' ? 'active' : '' }}">
+                    <a href="{{ route('setting') }}" class="menu-link">
+                        <div data-i18n="System">System <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
             </ul>
@@ -196,20 +198,17 @@
         </li>
 
         <li class="menu-item {{ $page == 'profile' ? 'active' : '' }}">
-            <a href="#" class="menu-link">
+            <a href="{{ route('profile') }}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-user-circle"></i>
-                <div data-i18n="Profile">Profile</div>
+                <div data-i18n="Profile">Profile <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
             </a>
         </li>
 
-        <li class="menu-item">
-            <form class="formLogout" action="{{ route('auth.logout') }}" method="POST">
-                @csrf
-                <a href="javascript:void(0);" class="menu-link" id="btn_logout">
-                    <i class="menu-icon tf-icons bx bx-log-out"></i>
-                    <div data-i18n="Logout">Logout</div>
-                </a>
-            </form>
+        <li class="menu-item" x-data="logoutHandler()">
+            <a class="menu-link" href="javascript:void(0);" @click.prevent="logout()">
+                <i class="menu-icon tf-icons bx bx-log-out"></i>
+                <div data-i18n="Logout">Logout</div>
+            </a>
         </li>
     </ul>
 </aside>

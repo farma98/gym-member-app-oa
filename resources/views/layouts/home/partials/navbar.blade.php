@@ -137,14 +137,11 @@
                         <li>
                             <div class="dropdown-divider"></div>
                         </li>
-                        <li>
-                            <form class="formLogout" action="{{ route('auth.logout') }}" method="POST">
-                                @csrf
-                                <a class="dropdown-item" href="javascript:void(0);" id="btn_logout">
-                                    <i class="bx bx-power-off me-2"></i>
-                                    <span class="align-middle">Log Out</span>
-                                </a>
-                            </form>
+                        <li x-data="logoutHandler()">
+                            <a class="dropdown-item" href="javascript:void(0);" @click.prevent="logout()">
+                                <i class="bx bx-power-off me-2"></i>
+                                <span class="align-middle">Log Out</span>
+                            </a>
                         </li>
                     </ul>
                 </li>
