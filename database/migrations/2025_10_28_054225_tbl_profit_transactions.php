@@ -11,17 +11,17 @@ return new class extends Migration
 	 */
 	public function up(): void
 	{
-		Schema::create('tbl_transaction_profits', function (Blueprint $table) {
+		Schema::create('tbl_profit_transactions', function (Blueprint $table) {
 			$table->id();
 			$table->foreignId('gym_id')->constrained('tbl_gyms')->onDelete('cascade');
 			$table->foreignId('membership_payment_id')->constrained('tbl_membership_payments')->onDelete('cascade');
 			$table->foreignId('profit_sharing_id')->constrained('tbl_profit_sharings')->onDelete('cascade');
-			$table->decimal('app_amount', 10, 2);
-			$table->decimal('gym_amount', 10, 2);
-			$table->decimal('total_amount', 10, 2);
-			$table->enum('status', ['pending', 'completed', 'failed'])->default('pending');
-			$table->dateTime('transaction_date')->nullable();
-			$table->text('remarks')->nullable();
+			$table->decimal('pt_app_amount', 10, 2);
+			$table->decimal('pt_gym_amount', 10, 2);
+			$table->decimal('pt_total_amount', 10, 2);
+			$table->enum('pt_status', ['pending', 'completed', 'failed'])->default('pending');
+			$table->dateTime('pt_transaction_date')->nullable();
+			$table->text('pt_remarks')->nullable();
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();
@@ -35,6 +35,6 @@ return new class extends Migration
 	 */
 	public function down(): void
 	{
-		Schema::dropIfExists('tbl_transaction_profits');
+		Schema::dropIfExists('tbl_profit_transactions');
 	}
 };

@@ -13,7 +13,7 @@ return new class extends Migration
 	{
 		Schema::create('tbl_provincies', function (Blueprint $table) {
 			$table->id();
-			$table->string('name', 100);
+			$table->string('p_name', 100);
 
 			$table->unsignedBigInteger('created_by')->nullable();
 			$table->unsignedBigInteger('updated_by')->nullable();

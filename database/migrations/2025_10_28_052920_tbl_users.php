@@ -14,6 +14,7 @@ return new class extends Migration
 		Schema::create('tbl_users', function (Blueprint $table) {
 			$table->id();
 			$table->foreignId('role_id')->constrained('tbl_roles')->onDelete('cascade');
+			$table->foreignId('province_id')->constrained('tbl_provincies')->onDelete('cascade');
 			$table->foreignId('city_id')->constrained('tbl_cities')->onDelete('cascade');
 			$table->string('name', 100);
 			$table->string('username', 100);
@@ -24,7 +25,7 @@ return new class extends Migration
 			$table->date('birth_date')->nullable();
 			$table->enum('gender', ['male', 'female'])->nullable();
 			$table->string('photo', 255)->nullable();
-			$table->enum('status', ['active', 'inactive'])->nullable();
+			$table->boolean('status')->default(true);
 			$table->string('otp_code', 6)->nullable();
 			$table->timestamp('otp_expired_at')->nullable();
 			$table->timestamp('last_login_at')->nullable();

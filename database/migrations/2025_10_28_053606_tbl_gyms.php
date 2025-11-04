@@ -13,18 +13,19 @@ return new class extends Migration
 	{
 		Schema::create('tbl_gyms', function (Blueprint $table) {
 			$table->id();
+			$table->foreignId('province_id')->constrained('tbl_provincies')->onDelete('cascade');
 			$table->foreignId('city_id')->constrained('tbl_cities')->onDelete('cascade');
-			$table->string('name', 100);
-			$table->text('address')->nullable();
-			$table->string('phone', 16)->nullable();
-			$table->string('email', 100)->nullable();
-			$table->string('website', 100)->nullable();
-			$table->timestamp('opening_time')->nullable();
-			$table->timestamp('closing_time')->nullable();
-			$table->string('logo_path', 255)->nullable();
-			$table->string('latitude', 50)->nullable();
-			$table->string('longitude', 50)->nullable();
-			$table->boolean('is_active')->default(true);
+			$table->string('g_name', 100);
+			$table->text('g_address')->nullable();
+			$table->string('g_phone', 16)->nullable();
+			$table->string('g_email', 100)->nullable();
+			$table->string('g_website', 100)->nullable();
+			$table->time('g_opening_time')->nullable();
+			$table->time('g_closing_time')->nullable();
+			$table->string('g_logo', 255)->nullable();
+			$table->string('g_latitude', 50)->nullable();
+			$table->string('g_longitude', 50)->nullable();
+			$table->boolean('g_is_active')->default(true);
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

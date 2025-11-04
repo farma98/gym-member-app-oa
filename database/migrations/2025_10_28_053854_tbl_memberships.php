@@ -15,10 +15,10 @@ return new class extends Migration
 			$table->id();
 			$table->foreignId('user_id')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('plan_id')->constrained('tbl_plans')->onDelete('cascade');
-			$table->date('start_date');
-			$table->date('end_date');
-			$table->integer('remaining_credit')->default(0);
-			$table->enum('status', ['active', 'inactive', 'cancelled'])->default('active');
+			$table->date('mb_start_date');
+			$table->date('mb_end_date');
+			$table->integer('mb_remaining_credit')->default(0);
+			$table->enum('mb_status', ['active', 'inactive', 'cancelled'])->default('active');
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

@@ -13,15 +13,15 @@ return new class extends Migration
 	{
 		Schema::create('tbl_settings', function (Blueprint $table) {
 			$table->id();
-			$table->string('name', 100);
-			$table->string('favicon')->nullable();
-			$table->string('phone', 20)->nullable();
-			$table->string('email', 100)->nullable();
-			$table->string('address')->nullable();
-			$table->string('website')->nullable();
-			$table->string('description')->nullable();
-			$table->text('logo')->nullable();
-			$table->string('firebase_key')->unique();
+			$table->string('st_name', 100);
+			$table->string('st_favicon')->nullable();
+			$table->string('st_phone', 20)->nullable();
+			$table->string('st_email', 100)->nullable();
+			$table->string('st_address')->nullable();
+			$table->string('st_website')->nullable();
+			$table->string('st_description')->nullable();
+			$table->text('st_logo')->nullable();
+			$table->string('st_firebase_key')->unique();
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

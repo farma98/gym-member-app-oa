@@ -15,7 +15,7 @@ return new class extends Migration
 			$table->id();
 			$table->foreignId('user_id')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('gym_id')->constrained('tbl_gyms')->onDelete('cascade');
-			$table->boolean('is_active')->default(true);
+			$table->boolean('gs_is_active')->default(true);
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

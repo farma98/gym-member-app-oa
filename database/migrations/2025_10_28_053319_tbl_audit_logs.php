@@ -14,8 +14,8 @@ return new class extends Migration
 		Schema::create('tbl_audit_logs', function (Blueprint $table) {
 			$table->id();
 			$table->foreignId('user_id')->constrained('tbl_users')->onDelete('cascade');
-			$table->string('action');
-			$table->text('description')->nullable();
+			$table->string('al_action');
+			$table->text('al_description')->nullable();
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

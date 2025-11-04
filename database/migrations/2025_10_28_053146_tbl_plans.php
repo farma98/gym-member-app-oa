@@ -13,13 +13,14 @@ return new class extends Migration
 	{
 		Schema::create('tbl_plans', function (Blueprint $table) {
 			$table->id();
-			$table->string('name', 100);
-			$table->enum('type', ['credit', 'duration'])->default('credit');
-			$table->text('description')->nullable();
-			$table->integer('credit_amount')->nullable();
-			$table->integer('duration_days')->nullable();
-			$table->decimal('price', 10, 2)->default(0.00);
-			$table->boolean('is_active')->default(true);
+			$table->string('pl_name', 100);
+			$table->enum('pl_type', ['credit', 'duration'])->default('credit');
+			$table->text('pl_description')->nullable();
+			$table->integer('pl_credit_amount')->nullable();
+			$table->integer('pl_duration_month')->nullable();
+			$table->integer('pl_valid_day')->nullable();
+			$table->decimal('pl_price', 10, 2)->default(0.00);
+			$table->boolean('pl_is_active')->default(true);
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

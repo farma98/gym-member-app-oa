@@ -16,10 +16,10 @@ return new class extends Migration
 			$table->foreignId('gym_id')->constrained('tbl_gyms')->onDelete('cascade');
 			$table->foreignId('user_id')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('membership_id')->constrained('tbl_memberships')->onDelete('cascade');
-			$table->tinyInteger('rating')->unsigned();
-			$table->text('review')->nullable();
-			$table->boolean('is_approved')->default(false);
-			$table->enum('status', ['active', 'inactive'])->default('active');
+			$table->tinyInteger('gr_rating')->unsigned();
+			$table->text('gr_review')->nullable();
+			$table->boolean('gr_is_approved')->default(false);
+			$table->enum('gr_status', ['active', 'inactive'])->default('active');
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

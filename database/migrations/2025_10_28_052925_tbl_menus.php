@@ -13,8 +13,8 @@ return new class extends Migration
 	{
 		Schema::create('tbl_menus', function (Blueprint $table) {
 			$table->id();
-			$table->string('name', 100);
-			$table->string('link', 255);
+			$table->string('a_name', 100);
+			$table->string('a_link', 255);
 
 			$table->boolean('a_menu')->default(true);
 			$table->boolean('a_read')->default(true);

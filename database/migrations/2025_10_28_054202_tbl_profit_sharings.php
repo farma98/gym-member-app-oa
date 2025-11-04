@@ -13,15 +13,14 @@ return new class extends Migration
 	{
 		Schema::create('tbl_profit_sharings', function (Blueprint $table) {
 			$table->id();
-			$table->foreignId('gym_id')->constrained('tbl_gyms')->onDelete('cascade');
-			$table->foreignId('plan_id')->constrained('tbl_plans')->onDelete('cascade');
-			$table->decimal('app_percentage', 5, 2);
-			$table->integer('app_flat_fee')->default(0);
-			$table->decimal('gym_percentage', 5, 2);
-			$table->integer('gym_flat_fee')->default(0);
-			$table->enum('status', ['active', 'inactive'])->default('active');
-			$table->datetime('start_date');
-			$table->datetime('end_date');
+			$table->foreignId('plan_gym_id')->constrained('tbl_plan_gyms')->onDelete('cascade');
+			$table->decimal('ps_app_percentage', 5, 2)->default(0.00);
+			$table->integer('ps_app_flat_fee')->default(0);
+			$table->decimal('ps_gym_percentage', 5, 2)->default(0.00);
+			$table->integer('ps_gym_flat_fee')->default(0);
+			$table->boolean('ps_is_active')->default(true);
+			// $table->datetime('ps_start_date');
+			// $table->datetime('ps_end_date');
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

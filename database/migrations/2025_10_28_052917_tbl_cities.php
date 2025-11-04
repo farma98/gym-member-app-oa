@@ -13,7 +13,7 @@ return new class extends Migration
 	{
 		Schema::create('tbl_cities', function (Blueprint $table) {
 			$table->id();
-			$table->string('name', 100);
+			$table->string('c_name', 100);
 			$table->foreignId('province_id')->constrained('tbl_provincies')->onDelete('cascade');
 
 			$table->unsignedBigInteger('created_by')->nullable();

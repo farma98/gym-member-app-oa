@@ -15,9 +15,9 @@ return new class extends Migration
 			$table->id();
 			$table->foreignId('membership_id')->constrained('tbl_memberships')->onDelete('cascade');
 			$table->foreignId('gym_id')->constrained('tbl_gyms')->onDelete('cascade');
-			$table->datetime('check_in');
-			$table->datetime('check_out')->nullable();
-			$table->integer('credit_used')->default(0)->nullable();
+			$table->datetime('at_check_in');
+			$table->datetime('at_check_out')->nullable();
+			$table->integer('at_credit_used')->default(0)->nullable();
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

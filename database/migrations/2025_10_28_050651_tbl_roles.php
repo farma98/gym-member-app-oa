@@ -13,8 +13,9 @@ return new class extends Migration
 	{
 		Schema::create('tbl_roles', function (Blueprint $table) {
 			$table->id();
-			$table->string('name', 100);
-			$table->text('description')->nullable();
+			$table->string('r_name', 100);
+			$table->integer('r_level');
+			$table->text('r_description')->nullable();
 
 			$table->unsignedBigInteger('created_by')->nullable();
 			$table->unsignedBigInteger('updated_by')->nullable();

@@ -14,10 +14,10 @@ return new class extends Migration
 		Schema::create('tbl_notifications', function (Blueprint $table) {
 			$table->id();
 			$table->foreignId('user_id')->constrained('tbl_users')->onDelete('cascade');
-			$table->string('title', 255);
-			$table->text('message');
-			$table->boolean('is_read')->default(false);
-			$table->enum('type', ['system', 'payment', 'membership', 'attendance'])->default('system');
+			$table->string('nt_title', 255);
+			$table->text('nt_message');
+			$table->boolean('nt_is_read')->default(false);
+			$table->enum('nt_type', ['system', 'payment', 'membership', 'attendance'])->default('system');
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();
