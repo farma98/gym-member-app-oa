@@ -17,27 +17,26 @@ class M_Gym extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
+		'province_id',
 		'city_id',
-		'name',
-		'address',
-		'phone',
-		'email',
-		'website',
-		'opening_time',
-		'closing_time',
-		'logo_path',
-		'latitude',
-		'longitude',
-		'is_active',
+		'g_name',
+		'g_address',
+		'g_phone',
+		'g_email',
+		'g_website',
+		'g_opening_time',
+		'g_closing_time',
+		'g_logo',
+		'g_latitude',
+		'g_longitude',
+		'g_is_active',
 		'created_by',
 		'updated_by',
 	];
 
 	// Casting fields
 	protected $casts = [
-		'opening_time' => 'datetime',
-		'closing_time' => 'datetime',
-		'is_active' => 'boolean',
+		'g_is_active' => 'boolean',
 	];
 
 	/**
@@ -101,6 +100,6 @@ class M_Gym extends Model
 	 */
 	public function transactionProfits()
 	{
-		return $this->hasMany(M_TransactionProfit::class, 'gym_id');
+		return $this->hasMany(M_ProfitSharing::class, 'gym_id');
 	}
 }
