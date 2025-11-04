@@ -79,7 +79,7 @@ class C_Role
 	 */
 	public function store(Request $request)
 	{
-		$existingRole = M_Role::where('level', $request->level)->first();
+		$existingRole = M_Role::where('r_level', $request->r_level)->first();
 		if ($existingRole) {
 			return response()->json([
 				'status' => false,
@@ -130,6 +130,7 @@ class C_Role
 					'a_approve'        => $item->a_approve,
 					'created_at'       => Carbon::now(),
 					'created_by'       => $request->user()->id,
+					'updated_at'       => null,
 				];
 			})->toArray();
 
@@ -254,7 +255,7 @@ class C_Role
 	{
 		return DB::table('tbl_menus')
 			->select('id', 'a_menu', 'a_create', 'a_read', 'a_update', 'a_delete', 'a_approve')
-			->orderBy('link', 'asc')
+			->orderBy('a_link', 'asc')
 			->get();
 	}
 

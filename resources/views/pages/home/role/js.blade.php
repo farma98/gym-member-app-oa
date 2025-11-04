@@ -11,9 +11,9 @@
             table: null,
             form: {
                 id: '',
-                name: '',
-                level: {{ (int) $data['level'] + 1 }},
-                description: '',
+                r_name: '',
+                r_level: {{ (int) $data['level'] + 1 }},
+                r_description: '',
             },
 
             init() {
@@ -91,9 +91,9 @@
             resetForm() {
                 this.form = {
                     id: '',
-                    name: '',
-                    level: {{ (int) $data['level'] + 1 }},
-                    description: ''
+                    r_name: '',
+                    r_level: {{ (int) $data['level'] + 1 }},
+                    r_description: ''
                 };
                 this.errors = {};
             },
