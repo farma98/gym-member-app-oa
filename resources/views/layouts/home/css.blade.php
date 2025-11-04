@@ -31,3 +31,13 @@
 
  <!-- SWEETALERT2 CSS -->
  <link rel="stylesheet" href="{{ asset('assets/vendor/libs/sweetalert2/sweetalert2.css') }}">
+
+ <!-- DataTables CSS -->
+ <link rel="stylesheet" href="{{ asset('assets/vendor/libs/datatables-bs5/datatables.bootstrap5.css') }}" />
+ <link rel="stylesheet" href="{{ asset('assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.css') }}" />
+
+ <!-- SELECT2 CSS -->
+ <link href="{{ asset('assets/vendor/libs/select2/select2.css') }}" rel="stylesheet" />
+
+ <!-- TOASTR CSS -->
+ <link rel="stylesheet" href="{{ asset('assets/vendor/libs/toastr/toastr.css') }}">
