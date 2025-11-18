@@ -1,10 +1,10 @@
-<script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('staffDataGym', () => ({
             modalTitle: 'Add Gym Staff Data',
+            modalTitleDetail: 'Detail Gym Staff Data',
             isSubmitting: false,
             isLoadingModal: false,
             isUpdateMode: false,
@@ -16,14 +16,72 @@
                 gym_id: '',
                 gs_is_active: 1
             },
+            userSelect: null,
+            gymSelect: null,
 
             init() {
+                // destroy instance lama jika ada
+                if (this.userSelect) {
+                    this.userSelect.destroy();
+                    this.userSelect = null;
+                }
+                if (this.gymSelect) {
+                    this.gymSelect.destroy();
+                    this.gymSelect = null;
+                }
+
+                this.userSelect = new TomSelect('#user_id', {
+                    valueField: 'id',
+                    labelField: 'text',
+                    searchField: 'text',
+                    placeholder: 'Choose User',
+                    load: function(query, callback) {
+                        let url = "{{ route('user.select') }}";
+                        if (query.length > 0) url +=
+                            `?term=${encodeURIComponent(query)}`;
+
+                        fetch(url)
+                            .then(res => res.json())
+                            .then(json => callback(json.results || []))
+                            .catch(() => callback());
+                    }
+                });
+
+                this.gymSelect = new TomSelect('#gym_id', {
+                    valueField: 'id',
+                    labelField: 'text',
+                    searchField: 'text',
+                    placeholder: 'Choose Gym',
+                    load: function(query, callback) {
+                        let url = "{{ route('gym.select') }}";
+                        if (query.length > 0) url +=
+                            `?term=${encodeURIComponent(query)}`;
+
+                        fetch(url)
+                            .then(res => res.json())
+                            .then(json => callback(json.results || []))
+                            .catch(() => callback());
+                    }
+                });
+
+                this.userSelect.on('change', (val) => {
+                    this.form.user_id = val;
+                });
+
+                // Bind event
+                this.gymSelect.on('change', (val) => {
+                    this.form.gym_id = val;
+                });
+
                 // ✅ Inisialisasi DataTable (sekali saja)
                 if (!$.fn.dataTable.isDataTable('#datatable')) {
                     this.table = $('#datatable').DataTable({
                         processing: true,
                         serverSide: true,
                         scrollX: true,
+                        scrollY: '400px', // ✅ tetap gunakan px, bukan angka saja
+                        scrollCollapse: true,
+                        deferRender: true,
                         ajax: {
                             url: '{{ route('gym_staff') }}',
                             error: function(xhr) {
@@ -37,6 +95,9 @@
                         columns: [{
                                 data: 'DT_RowIndex',
                                 name: 'DT_RowIndex'
+                            },
+                            {
+                                data: 'photo'
                             },
                             {
                                 data: 'name'
@@ -56,38 +117,37 @@
                             }
                         ],
                         columnDefs: [{
-                                targets: [0, 4],
+                                targets: [0, 1, 5, 6],
                                 className: "text-center"
                             },
                             {
                                 orderable: false,
-                                targets: [4]
+                                targets: [1, 5, 6]
                             },
                             {
                                 searchable: false,
-                                targets: [0, 4]
+                                targets: [0, 1, 5, 6]
                             }
-                        ]
+                        ],
+                        language: {
+                            emptyTable: "<div style='height:300px; display:flex; align-items:center; justify-content:center;'>No data available</div>"
+                        },
+                        initComplete: function() {
+                            $('.dataTables_scrollBody').css('min-height',
+                                '400px'); // ✅ Pastikan tinggi minimal tampil
+                        }
                     });
                 } else {
                     this.table = $('#datatable').DataTable();
                 }
 
-                // ✅ Bind tombol edit/delete
+                // ✅ Bind tombol detail/edit/delete
+                $('#datatable').on('click', '.btn-detail', e => this.detailItem($(e.currentTarget)
+                    .data('id')));
                 $('#datatable').on('click', '.btn-edit', e => this.editItem($(e.currentTarget).data(
                     'id')));
                 $('#datatable').on('click', '.btn-delete', e => this.deleteItem($(e.currentTarget)
                     .data('id')));
-
-                // Listen for gym selected from child component
-                window.addEventListener('selected-gym', e => {
-                    this.form.gym_id = e.detail.id;
-                });
-
-                // Listen for user selected from child component
-                window.addEventListener('selected-user', e => {
-                    this.form.user_id = e.detail.id;
-                });
 
                 // Reset modal on close
                 const modalEl = document.getElementById('modal');
@@ -102,6 +162,10 @@
                 setTimeout(() => {
                     this.isLoadingModal = false; // sembunyikan loading
                     new bootstrap.Modal(document.getElementById('modal')).show();
+
+                    // 🔥 langsung load data
+                    this.userSelect.load("");
+                    this.gymSelect.load("");
                 }, 500);
 
             },
@@ -115,9 +179,14 @@
                 };
                 this.errors = {};
 
-                // 🔽 Bersihkan select user & gym
-                window.dispatchEvent(new CustomEvent('reset-selectUser'));
-                window.dispatchEvent(new CustomEvent('reset-selectGym'));
+                if (this.userSelect) {
+                    this.userSelect.clear();
+                    this.userSelect.clearOptions();
+                }
+                if (this.gymSelect) {
+                    this.gymSelect.clear();
+                    this.gymSelect.clearOptions();
+                }
             },
 
             async submitForm() {
@@ -161,6 +230,57 @@
                 }
             },
 
+            async detailItem(id) {
+                try {
+                    const res = await fetch('{{ route('gym_staff.show', ['id' => ':id']) }}'
+                        .replace(
+                            ':id', id));
+                    const json = await res.json();
+
+                    if (!json.status) {
+                        toastr.error(json.message || 'Data not found.', 'Error');
+                        return;
+                    }
+
+                    const data = json.data;
+
+                    // isi nilai ke tabel
+                    document.getElementById('detail-photo').innerHTML = data.photo ?
+                        `<img src="${data.photo}" class="img-thumbnail" style="width:100px;height:100px;">` :
+                        '-';
+                    document.getElementById('detail-name').textContent = data.name ?? '-';
+                    document.getElementById('detail-username').textContent = data.username ??
+                        '-';
+                    document.getElementById('detail-email').textContent = data.email ?? '-';
+                    document.getElementById('detail-phone').textContent = data.phone ?? '-';
+                    document.getElementById('detail-role').textContent = data.r_name ?? '-';
+                    document.getElementById('detail-province').textContent = data.p_name ?? '-';
+                    document.getElementById('detail-city').textContent = data.c_name ?? '-';
+                    document.getElementById('detail-birth').textContent = data.birth_date ?
+                        new Date(data.birth_date).toLocaleDateString('id-ID', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric'
+                        }) :
+                        '-';
+                    document.getElementById('detail-gender').textContent = String(data.gender)
+                        .toUpperCase() ?? '-';
+                    document.getElementById('detail-address').textContent = data.address ?? '-';
+                    document.getElementById('detail-status').innerHTML = data.gs_is_active ==
+                        1 ?
+                        '<span class="badge bg-success">Active</span>' :
+                        '<span class="badge bg-danger">Inactive</span>';
+
+                    // tampilkan modal
+                    this.modalTitleDetail = 'Detail User Data';
+                    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById(
+                        'modalDetail'));
+                    modal.show();
+                } catch (err) {
+                    toastr.error('Failed to load data.', 'Error');
+                }
+            },
+
             async editItem(id) {
                 try {
                     const res = await fetch('{{ route('gym_staff.edit', ['id' => ':id']) }}'
@@ -177,22 +297,17 @@
                     };
                     this.errors = {};
 
-                    // 🔽 Tambahkan ini untuk update komponen selectUserCode
-                    window.dispatchEvent(new CustomEvent('set-user', {
-                        detail: {
-                            id: data.data.user_id,
-                            text: data.data.user?.name ?? data.data.name ??
-                                ''
-                        }
-                    }));
+                    this.userSelect.addOption({
+                        id: data.data.user_id,
+                        text: data.data.name
+                    });
+                    this.userSelect.setValue(data.data.user_id);
 
-                    // 🔽 Tambahkan ini untuk update komponen selectGymCode
-                    window.dispatchEvent(new CustomEvent('set-gym', {
-                        detail: {
-                            id: data.data.gym_id,
-                            text: data.data.gym?.g_name ?? data.data.g_name ?? ''
-                        }
-                    }));
+                    this.gymSelect.addOption({
+                        id: data.data.gym_id,
+                        text: data.data.g_name
+                    });
+                    this.gymSelect.setValue(data.data.gym_id);
 
                     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById(
                         'modal'));
@@ -243,147 +358,18 @@
                 document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
                 document.body.classList.remove('modal-open');
                 document.body.style.removeProperty('padding-right');
-            }
-        }));
-
-        Alpine.data('selectUserCode', () => ({
-            searchUser: '',
-            codesUser: [],
-            openUser: false,
-            isLoadingUser: false,
-            selectedUser: null,
-            fetchCodesDebouncedUser: _.debounce(function() {
-                this.fetchCodesUser();
-            }, 400),
-
-            async fetchCodesUser() {
-                this.isLoadingUser = true;
-
-                try {
-                    const term = this.searchUser.trim();
-                    const url = term ?
-                        `{{ route('user.select') }}?term=${term}` :
-                        `{{ route('user.select') }}`; // tampilkan semua jika kosong
-
-                    const res = await fetch(url);
-                    const data = await res.json();
-                    this.codesUser = data.results || [];
-                } catch (e) {
-                    this.codesUser = [];
-                } finally {
-                    this.isLoadingUser = false;
-                }
             },
 
-            onInputUser() {
-                this.openUser = true;
-                this.fetchCodesDebouncedUser();
+            closeModalDetail() {
+                const modalEl = document.getElementById('modalDetail');
+                const modalInstance = bootstrap.Modal.getInstance(modalEl);
+                if (modalInstance) modalInstance.hide();
+
+                // ✅ Bersihkan backdrop manual
+                document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+                document.body.classList.remove('modal-open');
+                document.body.style.removeProperty('padding-right');
             },
-
-            selectCodeUser(item) {
-                this.selectedUser = item;
-                this.searchUser = item.text;
-                this.openUser = false;
-                this.$refs.hiddenValueUser.value = item.id;
-                this.$dispatch('selected-user', item);
-            },
-
-            init() {
-                document.addEventListener('click', (e) => {
-                    if (!this.$el.contains(e.target)) this.openUser = false;
-                });
-
-                // 🔽 Dengarkan event set-user dari parent (edit mode)
-                window.addEventListener('set-user', (e) => {
-                    const {
-                        id,
-                        text
-                    } = e.detail;
-                    this.selectedUser = {
-                        id: id,
-                        text: text
-                    };
-                    this.searchUser = text;
-                    this.$refs.hiddenValueUser.value = id;
-                });
-
-                // 🔽 Reset saat modal add dibuka
-                window.addEventListener('reset-selectUser', () => {
-                    this.searchUser = '';
-                    this.selectedUser = null;
-                    this.$refs.hiddenValueUser.value = '';
-                });
-            }
-        }));
-
-        Alpine.data('selectGymCode', () => ({
-            searchGym: '',
-            codesGym: [],
-            openGym: false,
-            isLoadingGym: false,
-            selectedGym: null,
-            fetchCodesDebouncedGym: _.debounce(function() {
-                this.fetchCodesGym();
-            }, 400),
-
-            async fetchCodesGym() {
-                this.isLoadingGym = true;
-
-                try {
-                    const term = this.searchGym.trim();
-                    const url = term ?
-                        `{{ route('gym.select') }}?term=${term}` :
-                        `{{ route('gym.select') }}`; // tampilkan semua jika kosong
-
-                    const res = await fetch(url);
-                    const data = await res.json();
-                    this.codesGym = data.results || [];
-                } catch (e) {
-                    this.codesGym = [];
-                } finally {
-                    this.isLoadingGym = false;
-                }
-            },
-
-            onInputGym() {
-                this.openGym = true;
-                this.fetchCodesDebouncedGym();
-            },
-
-            selectCodeGym(item) {
-                this.selectedGym = item;
-                this.searchGym = item.text;
-                this.openGym = false;
-                this.$refs.hiddenValueGym.value = item.id;
-                this.$dispatch('selected-gym', item);
-            },
-
-            init() {
-                document.addEventListener('click', (e) => {
-                    if (!this.$el.contains(e.target)) this.openGym = false;
-                });
-
-                // 🔽 Dengarkan event set-gym dari parent (edit mode)
-                window.addEventListener('set-gym', (e) => {
-                    const {
-                        id,
-                        text
-                    } = e.detail;
-                    this.selectedGym = {
-                        id: id,
-                        text: text
-                    };
-                    this.searchGym = text;
-                    this.$refs.hiddenValueGym.value = id;
-                });
-
-                // 🔽 Reset saat modal add dibuka
-                window.addEventListener('reset-selectGym', () => {
-                    this.searchGym = '';
-                    this.selectedGym = null;
-                    this.$refs.hiddenValueGym.value = '';
-                });
-            }
         }));
     });
 </script>

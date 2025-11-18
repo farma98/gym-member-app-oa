@@ -1,15 +1,17 @@
-@extends('layouts.home.index', ['title' => 'Staff Data Gym', 'submenu' => 'location', 'page' => 'staff'])
+@extends('layouts.home.index', ['title' => 'Staff Data Gym', 'submenu' => 'gym', 'page' => 'staff'])
 @include('pages.home.gym_staff.css')
 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y" x-data="staffDataGym" x-init="init()">
 
-        <x-header :breadcrumb1="$data['breadcrumb'][0]['name']" :breadcrumb2="$data['breadcrumb'][1]['name']" :breadcrumb3="$data['breadcrumb'][2]['name']" />
+        <x-header :breadcrumb1="$data['breadcrumb'][0]['name'] ?? ''" :link1="$data['breadcrumb'][0]['link'] ?? '#'" :breadcrumb2="$data['breadcrumb'][1]['name'] ?? ''" :link2="$data['breadcrumb'][1]['link'] ?? '#'" :breadcrumb3="$data['breadcrumb'][2]['name'] ?? ''"
+            :link3="$data['breadcrumb'][2]['link'] ?? '#'" />
 
         <x-datatable :title="$data['title']" table-id="datatable">
             <x-slot name="thead">
                 <tr>
                     <th>No</th>
+                    <th>Photo</th>
                     <th>Name</th>
                     <th>Role</th>
                     <th>Gym</th>
@@ -21,68 +23,16 @@
 
         <!-- Modal -->
         <x-modal>
-            <div class="col-12">
-                <label class="form-label">User</label>
-
-                <!-- Alpine select component -->
-                <div x-data="selectUserCode()" class="position-relative">
-                    <input type="text" class="form-control" placeholder="Search User" x-model="searchUser"
-                        @focus="openUser = true; fetchCodesDebouncedUser()" @input="onInputUser"
-                        @keydown.escape="openUser = false" autocomplete="off" />
-
-                    <input type="hidden" x-ref="hiddenValueUser" name="user_id">
-
-                    <div x-show="openUser" x-transition
-                        class="position-absolute w-100 bg-white border rounded mt-1 shadow-sm"
-                        style="max-height: 220px; overflow-y: auto; z-index: 999">
-                        <template x-if="isLoadingUser">
-                            <div class="p-2 text-center text-muted small">Loading...</div>
-                        </template>
-
-                        <template x-if="!isLoadingUser && codesUser.length === 0">
-                            <div class="p-2 text-center text-muted small">No results found.</div>
-                        </template>
-
-                        <template x-for="item in codesUser" :key="item.id">
-                            <div class="p-2 cursor-pointer hover-bg-light" @click="selectCodeUser(item)" tabindex="0">
-                                <span x-text="item.text"></span>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-                <div class="text-danger" x-text="errors.user_id"></div>
+            <div class="col-6">
+                <label class="form-label fw-bold">User</label>
+                <select id="user_id" name="user_id" class="form-control"></select>
+                <div class="text-danger mt-1" x-text="errors.user_id"></div>
             </div>
 
-            <div class="col-12">
-                <label class="form-label">Gym</label>
-
-                <!-- Alpine select component -->
-                <div x-data="selectGymCode()" class="position-relative">
-                    <input type="text" class="form-control" placeholder="Search Gym" x-model="searchGym"
-                        @focus="openGym = true; fetchCodesDebouncedGym()" @input="onInputGym"
-                        @keydown.escape="openGym = false" autocomplete="off" />
-
-                    <input type="hidden" x-ref="hiddenValueGym" name="gym_id">
-
-                    <div x-show="openGym" x-transition
-                        class="position-absolute w-100 bg-white border rounded mt-1 shadow-sm"
-                        style="max-height: 220px; overflow-y: auto; z-index: 999">
-                        <template x-if="isLoadingGym">
-                            <div class="p-2 text-center text-muted small">Loading...</div>
-                        </template>
-
-                        <template x-if="!isLoadingGym && codesGym.length === 0">
-                            <div class="p-2 text-center text-muted small">No results found.</div>
-                        </template>
-
-                        <template x-for="item in codesGym" :key="item.id">
-                            <div class="p-2 cursor-pointer hover-bg-light" @click="selectCodeGym(item)" tabindex="0">
-                                <span x-text="item.text"></span>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-                <div class="text-danger" x-text="errors.gym_id"></div>
+            <div class="col-6">
+                <label class="form-label fw-bold">Gym</label>
+                <select id="gym_id" name="gym_id" class="form-control"></select>
+                <div class="text-danger mt-1" x-text="errors.gym_id"></div>
             </div>
 
             <div class="col-12">
@@ -94,6 +44,63 @@
             </div>
 
         </x-modal>
+
+        <x-detail modalId="modalDetail">
+            <div class="col-12">
+                <table class="table table-striped table-hover table-sm align-middle mb-0">
+                    <tbody id="detail-user-body">
+                        <tr>
+                            <th>Photo</th>
+                            <th id="detail-photo"></th>
+                        </tr>
+                        <tr>
+                            <th>Name</th>
+                            <td id="detail-name"></td>
+                        </tr>
+                        <tr>
+                            <th>Username</th>
+                            <td id="detail-username"></td>
+                        </tr>
+                        <tr>
+                            <th>Email</th>
+                            <td id="detail-email"></td>
+                        </tr>
+                        <tr>
+                            <th>Phone</th>
+                            <td id="detail-phone"></td>
+                        </tr>
+                        <tr>
+                            <th>Role</th>
+                            <td id="detail-role"></td>
+                        </tr>
+                        <tr>
+                            <th>Province</th>
+                            <td id="detail-province"></td>
+                        </tr>
+                        <tr>
+                            <th>City</th>
+                            <td id="detail-city"></td>
+                        </tr>
+                        <tr>
+                            <th>Birth Date</th>
+                            <td id="detail-birth"></td>
+                        </tr>
+                        <tr>
+                            <th>Gender</th>
+                            <td id="detail-gender"></td>
+                        </tr>
+                        <tr>
+                            <th>Address</th>
+                            <td id="detail-address"></td>
+                        </tr>
+                        <tr>
+                            <th>Staff Status</th>
+                            <td id="detail-status"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </x-detail>
 
     </div>
 @endsection

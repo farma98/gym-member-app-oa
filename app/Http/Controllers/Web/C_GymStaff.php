@@ -46,12 +46,20 @@ class C_GymStaff
 				->leftJoin('tbl_gyms as g', 'gs.gym_id', '=', 'g.id')
 				->leftJoin('tbl_users as u', 'gs.user_id', '=', 'u.id')
 				->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
-				->select('gs.*', 'g.g_name', 'u.name', 'r.r_name')
+				->select('gs.*', 'g.g_name', 'u.name', 'r.r_name', 'u.photo')
 				->orderBy('gs.created_at', 'desc')
 				->get();
 
 			return DataTables::of($data)
 				->addIndexColumn()
+				->addColumn('photo', function ($row) {
+					if ($row->photo && file_exists(public_path($row->photo))) {
+						$photoUrl = asset($row->photo);
+						return '<img src="' . $photoUrl . '" alt="User Photo" width="45" height="45" class="rounded-circle border" />';
+					} else {
+						return '<img src="' . asset('assets/img/default-user.png') . '" alt="No Photo" width="45" height="45" class="rounded-circle border" />';
+					}
+				})
 				->addColumn('gs_is_active', function ($row) {
 					if ($row->gs_is_active == '1') {
 						return '<span class="badge bg-label-success">ACTIVE</span>';
@@ -60,12 +68,39 @@ class C_GymStaff
 					}
 				})
 				->addColumn('action', function ($row) {
-					$actionBtnEdit = '<a href="javascript:void(0)" class="btn-edit btn btn-label-warning btn-sm p-2 mx-1" data-id="' . Crypt::encrypt($row->id) . '"><i class="fas fa-pencil-alt"></i></a>';
-					$actionBtnDelete = '<a href="javascript:void(0)" class="btn-delete btn btn-label-danger btn-sm p-2" data-id="' . Crypt::encrypt($row->id) . '"><i class="fas fa-trash"></i></a>';
+					$encryptedId = Crypt::encrypt($row->id);
 
-					return $actionBtnEdit . $actionBtnDelete;
+					$dropdown = '
+						<div class="dropdown d-inline">
+							<button class="btn btn-sm btn-label-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+								<i class="fas fa-ellipsis-v"></i>
+							</button>
+							<ul class="dropdown-menu dropdown-menu-end shadow-sm">';
+
+					$dropdown .= '<li>
+									<a href="javascript:void(0)" class="dropdown-item btn-detail" data-id="' . $encryptedId . '">
+										<i class="fas fa-eye text-info me-2"></i> Detail
+									</a>
+								</li>';
+
+					$dropdown .= '<li>
+									<a href="javascript:void(0)" class="dropdown-item btn-edit" data-id="' . $encryptedId . '">
+										<i class="fas fa-pencil-alt text-warning me-2"></i> Edit
+									</a>
+								</li>';
+
+					$dropdown .= '<li><hr class="dropdown-divider"></li>
+								<li>
+									<a href="javascript:void(0)" class="dropdown-item text-danger btn-delete" data-id="' . $encryptedId . '">
+										<i class="fas fa-trash-alt me-2"></i> Hapus
+									</a>
+								</li>
+							</ul>
+						</div>
+					';
+					return $dropdown;
 				})
-				->rawColumns(['gs_is_active', 'action'])
+				->rawColumns(['photo', 'gs_is_active', 'action'])
 				->make(true);
 		}
 
@@ -105,12 +140,25 @@ class C_GymStaff
 				]);
 			}
 
+			// ✅ Cek apakah kombinasi user_id dan gym_id sudah ada
+			$exists = M_GymStaff::where('user_id', $request->user_id)
+				->where('gym_id', $request->gym_id)
+				->exists();
+
+			if ($exists) {
+				return response()->json([
+					'status' => false,
+					'message' => 'This user is already assigned to this gym.'
+				]);
+			}
+
 			M_GymStaff::create([
 				'user_id' => $request->user_id,
 				'gym_id' => $request->gym_id,
 				'gs_is_active' => $request->gs_is_active,
 				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now()
+				'created_at' => Carbon::now(),
+				'updated_at' => null,
 			]);
 
 			DB::commit();
@@ -131,9 +179,39 @@ class C_GymStaff
 	/**
 	 * Display the specified resource.
 	 */
-	public function show(M_GymStaff $m_GymStaff)
+	public function show($idEncrypted)
 	{
-		//
+		try {
+			$id = Crypt::decrypt($idEncrypted);
+		} catch (DecryptException $e) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Invalid or corrupted ID.'
+			]);
+		}
+
+		$data = DB::table('tbl_gym_staffs as gs')
+			->leftJoin('tbl_gyms as g', 'gs.gym_id', '=', 'g.id')
+			->leftJoin('tbl_users as u', 'gs.user_id', '=', 'u.id')
+			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
+			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
+			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
+			->select('gs.*', 'g.g_name', 'u.name', 'r.r_name', 'u.email', 'u.phone', 'u.birth_date', 'u.gender', 'u.address', 'u.province_id', 'u.city_id', 'u.photo', 'u.username', 'p.p_name', 'c.c_name')
+			->where('gs.id', $id)->first();
+
+		if (!$data) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Data not found.'
+			]);
+		}
+
+		return response()->json([
+			'status' => true,
+			'message' => 'Data retrieved successfully.',
+			'data' => $data,
+			'id' => $idEncrypted
+		]);
 	}
 
 	/**
@@ -206,9 +284,21 @@ class C_GymStaff
 				]);
 			}
 
+			// ✅ Cek apakah kombinasi user_id dan gym_id sudah ada
+			$exists = M_GymStaff::where('user_id', $request->user_id)
+				->where('gym_id', $request->gym_id)
+				->exists();
+
+			if ($exists) {
+				return response()->json([
+					'status' => false,
+					'message' => 'This user is already assigned to this gym.'
+				]);
+			}
+
 			$data->update([
 				'user_id' => $request->user_id,
-				'province_id' => $request->province_id,
+				'gym_id' => $request->gym_id,
 				'gs_is_active' => $request->gs_is_active,
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
