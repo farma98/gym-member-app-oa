@@ -23,6 +23,9 @@
                         processing: true,
                         serverSide: true,
                         scrollX: true,
+                        scrollY: '400px', // ✅ tetap gunakan px, bukan angka saja
+                        scrollCollapse: true,
+                        deferRender: true,
                         ajax: {
                             url: '{{ route('role') }}',
                             error: function(xhr) {
@@ -52,18 +55,25 @@
                             }
                         ],
                         columnDefs: [{
-                                targets: [0, 1, 2, 3],
+                                targets: [0, 2, 4],
                                 className: "text-center"
                             },
                             {
                                 orderable: false,
-                                targets: [1, 3]
+                                targets: [3, 4]
                             },
                             {
                                 searchable: false,
                                 targets: [0, 1, 2, 3]
                             }
-                        ]
+                        ],
+                        language: {
+                            emptyTable: "<div style='height:300px; display:flex; align-items:center; justify-content:center;'>No data available</div>"
+                        },
+                        initComplete: function() {
+                            $('.dataTables_scrollBody').css('min-height',
+                                '400px'); // ✅ Pastikan tinggi minimal tampil
+                        }
                     });
                 } else {
                     this.table = $('#datatable').DataTable();
