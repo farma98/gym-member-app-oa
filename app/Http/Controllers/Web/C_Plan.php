@@ -77,6 +77,9 @@ class C_Plan
 						return '<span class="badge bg-label-warning">DURATION</span>';
 					}
 				})
+				->addColumn('pl_price', function ($row) {
+					return formatRupiah($row->pl_price);
+				})
 				->addColumn('pl_is_active', function ($row) {
 					if ($row->pl_is_active == '1') {
 						return '<span class="badge bg-label-success">ACTIVE</span>';
@@ -85,12 +88,37 @@ class C_Plan
 					}
 				})
 				->addColumn('action', function ($row) {
-					$actionBtnEdit = '';
-					$actionBtnDelete = '';
-					$actionBtnEdit = '<a href="javascript:void(0)" class="btn-edit btn btn-label-warning btn-sm p-2 mx-1" data-id="' . Crypt::encrypt($row->id) . '"><i class="fas fa-pencil-alt"></i></a>';
-					$actionBtnDelete = '<a href="javascript:void(0)" class="btn-delete btn btn-label-danger btn-sm p-2" data-id="' . Crypt::encrypt($row->id) . '"><i class="fas fa-trash"></i></a>';
+					$encryptedId = Crypt::encrypt($row->id);
 
-					return $actionBtnEdit . $actionBtnDelete;
+					$dropdown = '
+						<div class="dropdown d-inline">
+							<button class="btn btn-sm btn-label-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+								<i class="fas fa-ellipsis-v"></i>
+							</button>
+							<ul class="dropdown-menu dropdown-menu-end shadow-sm">';
+
+					$dropdown .= '<li>
+									<a href="javascript:void(0)" class="dropdown-item btn-detail" data-id="' . $encryptedId . '">
+										<i class="fas fa-eye text-info me-2"></i> Detail
+									</a>
+								</li>';
+
+					$dropdown .= '<li>
+									<a href="javascript:void(0)" class="dropdown-item btn-edit" data-id="' . $encryptedId . '">
+										<i class="fas fa-pencil-alt text-warning me-2"></i> Edit
+									</a>
+								</li>';
+
+					$dropdown .= '<li><hr class="dropdown-divider"></li>
+								<li>
+									<a href="javascript:void(0)" class="dropdown-item text-danger btn-delete" data-id="' . $encryptedId . '">
+										<i class="fas fa-trash-alt me-2"></i> Hapus
+									</a>
+								</li>
+							</ul>
+						</div>
+					';
+					return $dropdown;
 				})
 				->rawColumns(['pl_credit_amount', 'pl_duration_month', 'pl_valid_day', 'pl_type', 'pl_is_active', 'action'])
 				->make(true);
@@ -138,7 +166,8 @@ class C_Plan
 				'pl_description' => $request->pl_description,
 				'pl_is_active' => $request->pl_is_active,
 				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now()
+				'created_at' => Carbon::now(),
+				'updated_at' => null,
 			]);
 
 			DB::commit();
@@ -159,9 +188,31 @@ class C_Plan
 	/**
 	 * Display the specified resource.
 	 */
-	public function show(M_Plan $m_Plan)
+	public function show($idEncrypted)
 	{
-		//
+		try {
+			$id = Crypt::decrypt($idEncrypted);
+		} catch (DecryptException $e) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Invalid or corrupted ID.'
+			]);
+		}
+
+		$data = M_Plan::find($id);
+
+		if (!$data) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Data not found.'
+			]);
+		}
+
+		return response()->json([
+			'status' => true,
+			'message' => 'Data retrieved successfully.',
+			'data' => $data,
+		]);
 	}
 
 	/**
@@ -306,7 +357,7 @@ class C_Plan
 		$term = $request->input('term', $request->input('name', ''));
 
 		$results = M_Plan::where('pl_name', 'LIKE', '%' . $term . '%')
-			->select('id', 'pl_name as text') // ✅ ubah key jadi 'text'
+			->select('id', 'pl_name as text', 'pl_type as type') // ✅ ubah key jadi 'text'
 			->orderBy('pl_name')
 			->where('pl_is_active', 1)
 			->limit(20)

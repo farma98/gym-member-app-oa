@@ -34,7 +34,7 @@ class M_Plan extends Model
 		'pl_credit_amount' => 'integer',
 		'pl_duration_month',
 		'pl_valid_day' => 'integer',
-		'pl_price' => 'decimal:2',
+		'pl_price' => 'integer',
 		'pl_is_active' => 'boolean',
 	];
 
