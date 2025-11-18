@@ -58,27 +58,27 @@
             </a>
         </li>
         <li class="menu-item {{ $page == 'membership' ? 'active' : '' }}">
-            <a href="#" class="menu-link">
+            <a href="{{ route('membership') }}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-group"></i>
-                <div data-i18n="Membership">Membership</div>
+                <div data-i18n="Membership">Membership <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
             </a>
         </li>
-        <li class="menu-item {{ $page == 'attendance' ? 'active' : '' }}">
-            <a href="#" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-qr"></i>
-                <div data-i18n="Attendance">Attendance</div>
-            </a>
-        </li>
-        <li class="menu-item {{ $page == 'transaction' ? 'active' : '' }}">
-            <a href="#" class="menu-link">
+        <li class="menu-item {{ $page == 'membership_payment' ? 'active' : '' }}">
+            <a href="{{ route('membership_payment') }}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-chart"></i>
-                <div data-i18n="Transaction">Transaction</div>
+                <div data-i18n="Payment">Payment <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
             </a>
         </li>
-        <li class="menu-item {{ $page == 'review' ? 'active' : '' }}">
-            <a href="#" class="menu-link">
+        <li class="menu-item {{ $page == 'attandence' ? 'active' : '' }}">
+            <a href="{{ route('attandence') }}" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-qr"></i>
+                <div data-i18n="Attandence">Attandence <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+            </a>
+        </li>
+        <li class="menu-item {{ $page == 'gym_review' ? 'active' : '' }}">
+            <a href="{{ route('gym_review') }}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-star"></i>
-                <div data-i18n="Review">Review</div>
+                <div data-i18n="Gym Review">Gym Review <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
             </a>
         </li>
 
@@ -135,7 +135,7 @@
                         <div data-i18n="Gym">Gym <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
                 </li>
-                <li class="menu-item {{ $page == 'profit' ? 'active' : '' }}">
+                <li class="menu-item {{ $page == 'profit_gym' ? 'active' : '' }}">
                     <a href="{{ route('profit_gym') }}" class="menu-link">
                         <div data-i18n="Profit">Profit <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                     </a>
@@ -190,10 +190,10 @@
             </ul>
         </li>
 
-        <li class="menu-item {{ $page == 'log' ? 'active' : '' }}">
-            <a href="#" class="menu-link">
+        <li class="menu-item {{ $page == 'audit_log' ? 'active' : '' }}">
+            <a href="{{ route('audit_log') }}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-crop"></i>
-                <div data-i18n="Log History">Log History</div>
+                <div data-i18n="Log History">Log History <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
             </a>
         </li>
 
