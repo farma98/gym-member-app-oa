@@ -26,7 +26,7 @@ class M_Gym extends Model
 		'g_website',
 		'g_opening_time',
 		'g_closing_time',
-		'g_logo',
+		'g_photo',
 		'g_latitude',
 		'g_longitude',
 		'g_is_active',
@@ -38,6 +38,14 @@ class M_Gym extends Model
 	protected $casts = [
 		'g_is_active' => 'boolean',
 	];
+
+	/**
+	 * Relasi ke Gym Photo
+	 */
+	public function gym_photo()
+	{
+		return $this->hasMany(M_GymPhoto::class, 'gym_id');
+	}
 
 	/**
 	 * Relasi ke City
