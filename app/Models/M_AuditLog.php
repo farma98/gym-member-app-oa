@@ -18,8 +18,9 @@ class M_AuditLog extends Model
 	// Mass assignable fields
 	protected $fillable = [
 		'user_id',
-		'action',
-		'description',
+		'al_action',
+		'al_description',
+		'al_data',
 		'created_by',
 		'updated_by',
 	];
