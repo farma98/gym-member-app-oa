@@ -4,7 +4,8 @@
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y" x-data="provinceDataLocation" x-init="init()">
 
-        <x-header :breadcrumb1="$data['breadcrumb'][0]['name']" :breadcrumb2="$data['breadcrumb'][1]['name']" :breadcrumb3="$data['breadcrumb'][2]['name']" />
+        <x-header :breadcrumb1="$data['breadcrumb'][0]['name'] ?? ''" :link1="$data['breadcrumb'][0]['link'] ?? '#'" :breadcrumb2="$data['breadcrumb'][1]['name'] ?? ''" :link2="$data['breadcrumb'][1]['link'] ?? '#'" :breadcrumb3="$data['breadcrumb'][2]['name'] ?? ''"
+            :link3="$data['breadcrumb'][2]['link'] ?? '#'" />
 
         <x-datatable :title="$data['title']" table-id="datatable">
             <x-slot name="thead">

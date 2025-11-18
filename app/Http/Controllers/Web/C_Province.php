@@ -93,7 +93,8 @@ class C_Province
 			M_Province::create([
 				'p_name' => $request->p_name,
 				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now()
+				'created_at' => Carbon::now(),
+				'updated_at' => null,
 			]);
 
 			DB::commit();
@@ -254,5 +255,22 @@ class C_Province
 			->get();
 
 		return response()->json(['results' => $results]);
+	}
+
+	public function selectByProvinceById($province_id)
+	{
+		$data = DB::table('tbl_cities')
+			->where('tbl_cities.province_id', $province_id)
+			->select('tbl_cities.id', 'tbl_cities.c_name')
+			->get();
+
+		return response()->json([
+			'results' => $data->map(function ($city) {
+				return [
+					'id'   => $city->id,
+					'text' => $city->c_name,
+				];
+			})
+		]);
 	}
 }
