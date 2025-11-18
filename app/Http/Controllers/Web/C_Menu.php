@@ -166,7 +166,8 @@ class C_Menu
 					'a_delete' => $savedAccessData->a_delete,
 					'a_approve' => $savedAccessData->a_approve,
 					'created_by' => $request->user()->id,
-					'created_at' => Carbon::now()
+					'created_at' => Carbon::now(),
+					'updated_at' => null,
 				];
 			}
 
