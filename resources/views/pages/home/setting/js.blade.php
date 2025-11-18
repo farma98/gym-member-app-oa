@@ -47,7 +47,6 @@
                     }
                 } catch (err) {
                     this.errorMessage = 'Gagal mengirim data ke server.';
-                    console.error(err);
                 } finally {
                     this.loading = false;
                 }
