@@ -18,6 +18,7 @@ class M_PaymentMethod extends Model
 	// Mass assignable fields
 	protected $fillable = [
 		'pm_name',
+		'pm_type',
 		'pm_description',
 		'pm_photo',
 		'pm_is_active',

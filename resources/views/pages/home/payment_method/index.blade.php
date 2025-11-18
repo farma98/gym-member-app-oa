@@ -4,13 +4,15 @@
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y" x-data="paymentMethodData" x-init="init()">
 
-        <x-header :breadcrumb1="$data['breadcrumb'][0]['name']" :breadcrumb2="$data['breadcrumb'][1]['name']" :breadcrumb3="$data['breadcrumb'][2]['name']" />
+        <x-header :breadcrumb1="$data['breadcrumb'][0]['name'] ?? ''" :link1="$data['breadcrumb'][0]['link'] ?? '#'" :breadcrumb2="$data['breadcrumb'][1]['name'] ?? ''" :link2="$data['breadcrumb'][1]['link'] ?? '#'" :breadcrumb3="$data['breadcrumb'][2]['name'] ?? ''"
+            :link3="$data['breadcrumb'][2]['link'] ?? '#'" />
 
         <x-datatable :title="$data['title']" table-id="datatable">
             <x-slot name="thead">
                 <tr>
                     <th>No</th>
                     <th>Name</th>
+                    <th>Type</th>
                     <th>Description</th>
                     <th>Status</th>
                     <th>Option</th>
@@ -27,6 +29,16 @@
             </div>
 
             <div class="col-6">
+                <label class="form-label">Type</label>
+                <select class="form-select" x-model="form.pm_type">
+                    <option selected="">Choose</option>
+                    <option value="manual">MANUAL</option>
+                    <option value="otomatis">OTOMATIS</option>
+                </select>
+                <div class="text-danger" x-text="errors.pm_type"></div>
+            </div>
+
+            <div class="col-12">
                 <label class="form-label">Description</label>
                 <input type="text" class="form-control" placeholder="Payment Method BRI" x-model="form.pm_description">
                 <div class="text-danger" x-text="errors.pm_description"></div>

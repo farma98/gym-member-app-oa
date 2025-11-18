@@ -29,7 +29,6 @@ class C_PaymentMethod
 		$data['breadcrumb'] = [
 			['name' => 'Dashboard', 'link' => route('dashboard')],
 			['name' => 'Payment Method', 'link' => ''],
-			['name' => '', 'link' => '']
 		];
 
 		if ($request->ajax()) {
@@ -46,6 +45,13 @@ class C_PaymentMethod
 			$data = M_PaymentMethod::orderBy('created_at', 'desc')->get();
 			return DataTables::of($data)
 				->addIndexColumn()
+				->addColumn('pm_type', function ($row) {
+					if ($row->pm_type == 'manual') {
+						return '<span class="badge bg-label-danger">MANUAL</span>';
+					} else {
+						return '<span class="badge bg-label-success">OTOMATIS</span>';
+					}
+				})
 				->addColumn('pm_is_active', function ($row) {
 					if ($row->pm_is_active == '1') {
 						return '<span class="badge bg-label-success">ACTIVE</span>';
@@ -61,7 +67,7 @@ class C_PaymentMethod
 
 					return $actionBtnEdit . $actionBtnDelete;
 				})
-				->rawColumns(['pm_is_active', 'action'])
+				->rawColumns(['pm_type', 'pm_is_active', 'action'])
 				->make(true);
 		}
 
@@ -86,11 +92,13 @@ class C_PaymentMethod
 
 			$validator = Validator::make($request->all(), [
 				'pm_name' => 'required|unique:tbl_payment_methods,pm_name',
+				'pm_type' => 'required',
 				'pm_description' => 'required',
 				'pm_is_active'	=> 'required',
 			], [
 				'pm_name.required' => 'Must Be Filled.',
 				'pm_name.unique' => 'Name Cannot Be Same.',
+				'pm_type.required' => 'Must Be Filled.',
 				'pm_description.required' => 'Must Be Filled.',
 				'pm_is_active.required' => 'Must Be Filled.',
 			]);
@@ -102,13 +110,17 @@ class C_PaymentMethod
 				]);
 			}
 
-			M_PaymentMethod::create([
+			$data = M_PaymentMethod::create([
 				'pm_name' => $request->pm_name,
+				'pm_type' => $request->pm_type,
 				'pm_description' => $request->pm_description,
 				'pm_is_active' => $request->pm_is_active,
 				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now()
+				'created_at' => Carbon::now(),
+				'updated_at' => null,
 			]);
+
+			saveLogActivity($request->user()->id, 'Add', 'Payment Method Data', "Add Payment Method:\n" . json_encode($data, JSON_PRETTY_PRINT));
 
 			DB::commit();
 			return response()->json([
@@ -183,11 +195,13 @@ class C_PaymentMethod
 
 			$validator = Validator::make($request->all(), [
 				'pm_name' => 'required|unique:tbl_payment_methods,pm_name,' . $data->id,
+				'pm_type' => 'required',
 				'pm_description' => 'required',
 				'pm_is_active' => 'required',
 			], [
 				'pm_name.required' => 'Must Be Filled.',
 				'pm_name.unique' => 'Name Cannot Be Same.',
+				'pm_type.required' => 'Must Be Filled.',
 				'pm_description.required' => 'Must Be Filled.',
 				'pm_is_active.required' => 'Must Be Filled.',
 			]);
@@ -199,6 +213,9 @@ class C_PaymentMethod
 				]);
 			}
 
+			// 🔥 ambil data sebelum update
+			$before = $data->toArray();
+
 			$data->update([
 				'pm_name' => $request->pm_name,
 				'pm_description' => $request->pm_description,
@@ -206,6 +223,18 @@ class C_PaymentMethod
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 ambil data setelah update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Payment Method Data',
+				"Update Payment Method ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
@@ -225,7 +254,7 @@ class C_PaymentMethod
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		try {
 			$id = Crypt::decrypt($id);
@@ -244,6 +273,16 @@ class C_PaymentMethod
 
 		try {
 			DB::beginTransaction();
+
+			// simpan data lama sebelum dihapus
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Payment Method Data',
+				"Delete Payment Method:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			$data->delete();
 

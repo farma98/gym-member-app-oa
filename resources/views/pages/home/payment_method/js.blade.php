@@ -13,6 +13,7 @@
             form: {
                 id: '',
                 pm_name: '',
+                pm_type: '',
                 pm_description: '',
                 pm_photo: '',
                 pm_is_active: 1
@@ -25,6 +26,9 @@
                         processing: true,
                         serverSide: true,
                         scrollX: true,
+                        scrollY: '400px', // ✅ tetap gunakan px, bukan angka saja
+                        scrollCollapse: true,
+                        deferRender: true,
                         ajax: {
                             url: '{{ route('payment_method') }}',
                             error: function(xhr) {
@@ -43,6 +47,9 @@
                                 data: 'pm_name'
                             },
                             {
+                                data: 'pm_type'
+                            },
+                            {
                                 data: 'pm_description'
                             },
                             {
@@ -54,7 +61,7 @@
                             }
                         ],
                         columnDefs: [{
-                                targets: [0, 4],
+                                targets: [0, 2, 3, 4],
                                 className: "text-center"
                             },
                             {
@@ -65,7 +72,14 @@
                                 searchable: false,
                                 targets: [0]
                             }
-                        ]
+                        ],
+                        language: {
+                            emptyTable: "<div style='height:300px; display:flex; align-items:center; justify-content:center;'>No data available</div>"
+                        },
+                        initComplete: function() {
+                            $('.dataTables_scrollBody').css('min-height',
+                                '400px'); // ✅ Pastikan tinggi minimal tampil
+                        }
                     });
                 } else {
                     this.table = $('#datatable').DataTable();
@@ -108,6 +122,7 @@
                 this.form = {
                     id: '',
                     pm_name: '',
+                    pm_type: '',
                     pm_description: '',
                     pm_photo: '',
                     pm_is_active: 1
