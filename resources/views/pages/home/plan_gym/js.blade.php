@@ -1,10 +1,10 @@
-<script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('gymDataPackage', () => ({
             modalTitle: 'Add Plan Gym Data',
+            modalTitleDetail: 'Detail Plan Gym Data',
             isSubmitting: false,
             isLoadingModal: false,
             isUpdateMode: false,
@@ -16,14 +16,72 @@
                 gym_id: '',
                 pg_is_active: 1
             },
+            planSelect: null,
+            gymSelect: null,
 
             init() {
+                // destroy instance lama jika ada
+                if (this.planSelect) {
+                    this.planSelect.destroy();
+                    this.planSelect = null;
+                }
+                if (this.gymSelect) {
+                    this.gymSelect.destroy();
+                    this.gymSelect = null;
+                }
+
+                this.planSelect = new TomSelect('#plan_id', {
+                    valueField: 'id',
+                    labelField: 'text',
+                    searchField: 'text',
+                    placeholder: 'Choose Plan',
+                    load: function(query, callback) {
+                        let url = "{{ route('plan.select') }}";
+                        if (query.length > 0) url +=
+                            `?term=${encodeURIComponent(query)}`;
+
+                        fetch(url)
+                            .then(res => res.json())
+                            .then(json => callback(json.results || []))
+                            .catch(() => callback());
+                    }
+                });
+
+                this.gymSelect = new TomSelect('#gym_id', {
+                    valueField: 'id',
+                    labelField: 'text',
+                    searchField: 'text',
+                    placeholder: 'Choose Gym',
+                    load: function(query, callback) {
+                        let url = "{{ route('gym.select') }}";
+                        if (query.length > 0) url +=
+                            `?term=${encodeURIComponent(query)}`;
+
+                        fetch(url)
+                            .then(res => res.json())
+                            .then(json => callback(json.results || []))
+                            .catch(() => callback());
+                    }
+                });
+
+                this.planSelect.on('change', (val) => {
+                    this.form.plan_id = val;
+                });
+
+                // Bind event
+                this.gymSelect.on('change', (val) => {
+                    this.form.gym_id = val;
+                });
+
                 // ✅ Inisialisasi DataTable (sekali saja)
                 if (!$.fn.dataTable.isDataTable('#datatable')) {
                     this.table = $('#datatable').DataTable({
                         processing: true,
                         serverSide: true,
                         scrollX: true,
+                        scrollY: '400px', // ✅ tetap gunakan px, bukan angka saja
+                        scrollCollapse: true,
+                        deferRender: true,
                         ajax: {
                             url: '{{ route('plan_gym') }}',
                             error: function(xhr) {
@@ -53,7 +111,7 @@
                             }
                         ],
                         columnDefs: [{
-                                targets: [0, 3],
+                                targets: [0, 3, 4],
                                 className: "text-center"
                             },
                             {
@@ -64,27 +122,26 @@
                                 searchable: false,
                                 targets: [0, 3]
                             }
-                        ]
+                        ],
+                        language: {
+                            emptyTable: "<div style='height:300px; display:flex; align-items:center; justify-content:center;'>No data available</div>"
+                        },
+                        initComplete: function() {
+                            $('.dataTables_scrollBody').css('min-height',
+                                '400px'); // ✅ Pastikan tinggi minimal tampil
+                        }
                     });
                 } else {
                     this.table = $('#datatable').DataTable();
                 }
 
-                // ✅ Bind tombol edit/delete
+                // ✅ Bind tombol detail/edit/delete
+                $('#datatable').on('click', '.btn-detail', e => this.detailItem($(e.currentTarget)
+                    .data('id')));
                 $('#datatable').on('click', '.btn-edit', e => this.editItem($(e.currentTarget).data(
                     'id')));
                 $('#datatable').on('click', '.btn-delete', e => this.deleteItem($(e.currentTarget)
                     .data('id')));
-
-                // Listen for gym selected from child component
-                window.addEventListener('selected-gym', e => {
-                    this.form.gym_id = e.detail.id;
-                });
-
-                // Listen for plan selected from child component
-                window.addEventListener('selected-plan', e => {
-                    this.form.plan_id = e.detail.id;
-                });
 
                 // Reset modal on close
                 const modalEl = document.getElementById('modal');
@@ -99,6 +156,10 @@
                 setTimeout(() => {
                     this.isLoadingModal = false; // sembunyikan loading
                     new bootstrap.Modal(document.getElementById('modal')).show();
+
+                    // 🔥 langsung load data
+                    this.planSelect.load("");
+                    this.gymSelect.load("");
                 }, 500);
 
             },
@@ -112,9 +173,14 @@
                 };
                 this.errors = {};
 
-                // 🔽 Bersihkan select plan & gym
-                window.dispatchEvent(new CustomEvent('reset-selectPlan'));
-                window.dispatchEvent(new CustomEvent('reset-selectGym'));
+                if (this.gymSelect) {
+                    this.gymSelect.clear();
+                    this.gymSelect.clearOptions();
+                }
+                if (this.gymSelect) {
+                    this.gymSelect.clear();
+                    this.gymSelect.clearOptions();
+                }
             },
 
             async submitForm() {
@@ -158,6 +224,57 @@
                 }
             },
 
+            async detailItem(id) {
+                function formatRupiah(angka) {
+                    if (angka == null || isNaN(angka)) return '-';
+                    return 'Rp ' + angka.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                }
+
+                try {
+                    const res = await fetch('{{ route('plan_gym.show', ['id' => ':id']) }}'
+                        .replace(
+                            ':id', id));
+                    const json = await res.json();
+
+                    if (!json.status) {
+                        toastr.error(json.message || 'Data not found.', 'Error');
+                        return;
+                    }
+
+                    const data = json.data;
+
+                    // isi nilai ke tabel
+                    document.getElementById('detail-name').textContent = data.pl_name ?? '-';
+                    document.getElementById('detail-type').innerHTML = data.pl_type ==
+                        1 ?
+                        '<span class="badge bg-success">CREDIT</span>' :
+                        '<span class="badge bg-danger">DURATION</span>';
+                    document.getElementById('detail-description').textContent = data
+                        .pl_description ??
+                        '-';
+                    document.getElementById('detail-credit-amount').textContent = data
+                        .pl_credit_amount == null ? '-' : data.pl_credit_amount + ' Point';
+                    document.getElementById('detail-duration-month').textContent = data
+                        .pl_duration_month == null ? '-' : data.pl_duration_month + ' Month';
+                    document.getElementById('detail-valid-day').textContent = data
+                        .pl_valid_day == null ? '-' : data.pl_valid_day + ' Day';
+                    document.getElementById('detail-price').textContent = formatRupiah(data
+                        .pl_price) ?? '-';
+                    document.getElementById('detail-status').innerHTML = data.pl_is_active ==
+                        1 ?
+                        '<span class="badge bg-success">Active</span>' :
+                        '<span class="badge bg-danger">Inactive</span>';
+
+                    // tampilkan modal
+                    this.modalTitleDetail = 'Detail Plan Gym Data';
+                    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById(
+                        'modalDetail'));
+                    modal.show();
+                } catch (err) {
+                    toastr.error('Failed to load data.', 'Error');
+                }
+            },
+
             async editItem(id) {
                 try {
                     const res = await fetch('{{ route('plan_gym.edit', ['id' => ':id']) }}'
@@ -174,22 +291,17 @@
                     };
                     this.errors = {};
 
-                    // 🔽 Tambahkan ini untuk update komponen selectPlanCode
-                    window.dispatchEvent(new CustomEvent('set-plan', {
-                        detail: {
-                            id: data.data.plan_id,
-                            text: data.data.plan?.pl_name ?? data.data.pl_name ??
-                                ''
-                        }
-                    }));
+                    this.planSelect.addOption({
+                        id: data.data.plan_id,
+                        text: data.data.pl_name
+                    });
+                    this.planSelect.setValue(data.data.plan_id);
 
-                    // 🔽 Tambahkan ini untuk update komponen selectGymCode
-                    window.dispatchEvent(new CustomEvent('set-gym', {
-                        detail: {
-                            id: data.data.gym_id,
-                            text: data.data.gym?.g_name ?? data.data.g_name ?? ''
-                        }
-                    }));
+                    this.gymSelect.addOption({
+                        id: data.data.gym_id,
+                        text: data.data.g_name
+                    });
+                    this.gymSelect.setValue(data.data.gym_id);
 
                     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById(
                         'modal'));
@@ -240,147 +352,18 @@
                 document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
                 document.body.classList.remove('modal-open');
                 document.body.style.removeProperty('padding-right');
-            }
-        }));
-
-        Alpine.data('selectPlanCode', () => ({
-            searchPlan: '',
-            codesPlan: [],
-            openPlan: false,
-            isLoadingPlan: false,
-            selectedPlan: null,
-            fetchCodesDebouncedPlan: _.debounce(function() {
-                this.fetchCodesPlan();
-            }, 400),
-
-            async fetchCodesPlan() {
-                this.isLoadingPlan = true;
-
-                try {
-                    const term = this.searchPlan.trim();
-                    const url = term ?
-                        `{{ route('plan.select') }}?term=${term}` :
-                        `{{ route('plan.select') }}`; // tampilkan semua jika kosong
-
-                    const res = await fetch(url);
-                    const data = await res.json();
-                    this.codesPlan = data.results || [];
-                } catch (e) {
-                    this.codesPlan = [];
-                } finally {
-                    this.isLoadingPlan = false;
-                }
             },
 
-            onInputPlan() {
-                this.openPlan = true;
-                this.fetchCodesDebouncedPlan();
+            closeModalDetail() {
+                const modalEl = document.getElementById('modalDetail');
+                const modalInstance = bootstrap.Modal.getInstance(modalEl);
+                if (modalInstance) modalInstance.hide();
+
+                // ✅ Bersihkan backdrop manual
+                document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+                document.body.classList.remove('modal-open');
+                document.body.style.removeProperty('padding-right');
             },
-
-            selectCodePlan(item) {
-                this.selectedPlan = item;
-                this.searchPlan = item.text;
-                this.openPlan = false;
-                this.$refs.hiddenValuePlan.value = item.id;
-                this.$dispatch('selected-plan', item);
-            },
-
-            init() {
-                document.addEventListener('click', (e) => {
-                    if (!this.$el.contains(e.target)) this.openPlan = false;
-                });
-
-                // 🔽 Dengarkan event set-plan dari parent (edit mode)
-                window.addEventListener('set-plan', (e) => {
-                    const {
-                        id,
-                        text
-                    } = e.detail;
-                    this.selectedPlan = {
-                        id: id,
-                        text: text
-                    };
-                    this.searchPlan = text;
-                    this.$refs.hiddenValuePlan.value = id;
-                });
-
-                // 🔽 Reset saat modal add dibuka
-                window.addEventListener('reset-selectPlan', () => {
-                    this.searchPlan = '';
-                    this.selectedPlan = null;
-                    this.$refs.hiddenValuePlan.value = '';
-                });
-            }
-        }));
-
-        Alpine.data('selectGymCode', () => ({
-            searchGym: '',
-            codesGym: [],
-            openGym: false,
-            isLoadingGym: false,
-            selectedGym: null,
-            fetchCodesDebouncedGym: _.debounce(function() {
-                this.fetchCodesGym();
-            }, 400),
-
-            async fetchCodesGym() {
-                this.isLoadingGym = true;
-
-                try {
-                    const term = this.searchGym.trim();
-                    const url = term ?
-                        `{{ route('gym.select') }}?term=${term}` :
-                        `{{ route('gym.select') }}`; // tampilkan semua jika kosong
-
-                    const res = await fetch(url);
-                    const data = await res.json();
-                    this.codesGym = data.results || [];
-                } catch (e) {
-                    this.codesGym = [];
-                } finally {
-                    this.isLoadingGym = false;
-                }
-            },
-
-            onInputGym() {
-                this.openGym = true;
-                this.fetchCodesDebouncedGym();
-            },
-
-            selectCodeGym(item) {
-                this.selectedGym = item;
-                this.searchGym = item.text;
-                this.openGym = false;
-                this.$refs.hiddenValueGym.value = item.id;
-                this.$dispatch('selected-gym', item);
-            },
-
-            init() {
-                document.addEventListener('click', (e) => {
-                    if (!this.$el.contains(e.target)) this.openGym = false;
-                });
-
-                // 🔽 Dengarkan event set-gym dari parent (edit mode)
-                window.addEventListener('set-gym', (e) => {
-                    const {
-                        id,
-                        text
-                    } = e.detail;
-                    this.selectedGym = {
-                        id: id,
-                        text: text
-                    };
-                    this.searchGym = text;
-                    this.$refs.hiddenValueGym.value = id;
-                });
-
-                // 🔽 Reset saat modal add dibuka
-                window.addEventListener('reset-selectGym', () => {
-                    this.searchGym = '';
-                    this.selectedGym = null;
-                    this.$refs.hiddenValueGym.value = '';
-                });
-            }
         }));
     });
 </script>

@@ -60,10 +60,41 @@ class C_PlanGym
 					}
 				})
 				->addColumn('action', function ($row) {
-					$actionBtnEdit = '<a href="javascript:void(0)" class="btn-edit btn btn-label-warning btn-sm p-2 mx-1" data-id="' . Crypt::encrypt($row->id) . '"><i class="fas fa-pencil-alt"></i></a>';
-					$actionBtnDelete = '<a href="javascript:void(0)" class="btn-delete btn btn-label-danger btn-sm p-2" data-id="' . Crypt::encrypt($row->id) . '"><i class="fas fa-trash"></i></a>';
+					if ($row->id == 1) {
+						return '';
+					}
 
-					return $actionBtnEdit . $actionBtnDelete;
+					$encryptedId = Crypt::encrypt($row->id);
+
+					$dropdown = '
+						<div class="dropdown d-inline">
+							<button class="btn btn-sm btn-label-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+								<i class="fas fa-ellipsis-v"></i>
+							</button>
+							<ul class="dropdown-menu dropdown-menu-end shadow-sm">';
+
+					$dropdown .= '<li>
+									<a href="javascript:void(0)" class="dropdown-item btn-detail" data-id="' . $encryptedId . '">
+										<i class="fas fa-eye text-info me-2"></i> Detail
+									</a>
+								</li>';
+
+					$dropdown .= '<li>
+									<a href="javascript:void(0)" class="dropdown-item btn-edit" data-id="' . $encryptedId . '">
+										<i class="fas fa-pencil-alt text-warning me-2"></i> Edit
+									</a>
+								</li>';
+
+					$dropdown .= '<li><hr class="dropdown-divider"></li>
+								<li>
+									<a href="javascript:void(0)" class="dropdown-item text-danger btn-delete" data-id="' . $encryptedId . '">
+										<i class="fas fa-trash-alt me-2"></i> Hapus
+									</a>
+								</li>
+							</ul>
+						</div>
+					';
+					return $dropdown;
 				})
 				->rawColumns(['pg_is_active', 'action'])
 				->make(true);
@@ -85,6 +116,15 @@ class C_PlanGym
 	 */
 	public function store(Request $request)
 	{
+		$check = M_PlanGym::where('plan_id', $request->plan_id)->where('gym_id', $request->gym_id)->first();
+
+		if ($check) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Data already exists.'
+			]);
+		}
+
 		try {
 			DB::beginTransaction();
 
@@ -105,23 +145,25 @@ class C_PlanGym
 				]);
 			}
 
-			$planGym = M_PlanGym::create([
+			$data = M_PlanGym::create([
 				'plan_id' => $request->plan_id,
 				'gym_id' => $request->gym_id,
 				'pg_is_active' => $request->pg_is_active,
 				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now()
+				'created_at' => Carbon::now(),
+				'updated_at' => null,
 			]);
 
 			M_ProfitSharing::create([
-				'plan_gym_id' => $planGym->id,
+				'plan_gym_id' => $data->id,
 				'ps_app_percentage' => $request->ps_app_percentage ?? 0,
 				'ps_app_flat_fee' => $request->ps_app_flat_fee ?? 0,
 				'ps_gym_percentage' => $request->ps_gym_percentage ?? 0,
 				'ps_gym_flat_fee' => $request->ps_gym_flat_fee ?? 0,
 				'ps_is_active' => 1,
 				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now()
+				'created_at' => Carbon::now(),
+				'updated_at' => null,
 			]);
 
 			DB::commit();
@@ -142,9 +184,35 @@ class C_PlanGym
 	/**
 	 * Display the specified resource.
 	 */
-	public function show(M_PlanGym $M_PlanGym)
+	public function show($idEncrypted)
 	{
-		//
+		try {
+			$id = Crypt::decrypt($idEncrypted);
+		} catch (DecryptException $e) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Invalid or corrupted ID.'
+			]);
+		}
+
+		$data = DB::table('tbl_plan_gyms as pg')
+			->leftJoin('tbl_plans as pl', 'pg.plan_id', '=', 'pl.id')
+			->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
+			->select('pg.*', 'g.g_name', 'pl.*')
+			->where('pg.id', $id)->first();
+
+		if (!$data) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Data not found.'
+			]);
+		}
+
+		return response()->json([
+			'status' => true,
+			'message' => 'Data retrieved successfully.',
+			'data' => $data,
+		]);
 	}
 
 	/**

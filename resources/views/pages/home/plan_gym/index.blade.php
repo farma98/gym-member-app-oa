@@ -4,7 +4,8 @@
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y" x-data="gymDataPackage" x-init="init()">
 
-        <x-header :breadcrumb1="$data['breadcrumb'][0]['name']" :breadcrumb2="$data['breadcrumb'][1]['name']" :breadcrumb3="$data['breadcrumb'][2]['name']" />
+        <x-header :breadcrumb1="$data['breadcrumb'][0]['name'] ?? ''" :link1="$data['breadcrumb'][0]['link'] ?? '#'" :breadcrumb2="$data['breadcrumb'][1]['name'] ?? ''" :link2="$data['breadcrumb'][1]['link'] ?? '#'" :breadcrumb3="$data['breadcrumb'][2]['name'] ?? ''"
+            :link3="$data['breadcrumb'][2]['link'] ?? '#'" />
 
         <x-datatable :title="$data['title']" table-id="datatable">
             <x-slot name="thead">
@@ -20,68 +21,16 @@
 
         <!-- Modal -->
         <x-modal>
-            <div class="col-12">
-                <label class="form-label">Plan</label>
-
-                <!-- Alpine select component -->
-                <div x-data="selectPlanCode()" class="position-relative">
-                    <input type="text" class="form-control" placeholder="Search Plan" x-model="searchPlan"
-                        @focus="openPlan = true; fetchCodesDebouncedPlan()" @input="onInputPlan"
-                        @keydown.escape="openPlan = false" autocomplete="off" />
-
-                    <input type="hidden" x-ref="hiddenValuePlan" name="plan_id">
-
-                    <div x-show="openPlan" x-transition
-                        class="position-absolute w-100 bg-white border rounded mt-1 shadow-sm"
-                        style="max-height: 220px; overflow-y: auto; z-index: 999">
-                        <template x-if="isLoadingPlan">
-                            <div class="p-2 text-center text-muted small">Loading...</div>
-                        </template>
-
-                        <template x-if="!isLoadingPlan && codesPlan.length === 0">
-                            <div class="p-2 text-center text-muted small">No results found.</div>
-                        </template>
-
-                        <template x-for="item in codesPlan" :key="item.id">
-                            <div class="p-2 cursor-pointer hover-bg-light" @click="selectCodePlan(item)" tabindex="0">
-                                <span x-text="item.text"></span>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-                <div class="text-danger" x-text="errors.plan_id"></div>
+            <div class="col-6">
+                <label class="form-label fw-bold">Plan</label>
+                <select id="plan_id" name="plan_id" class="form-control"></select>
+                <div class="text-danger mt-1" x-text="errors.plan_id"></div>
             </div>
 
-            <div class="col-12">
-                <label class="form-label">Gym</label>
-
-                <!-- Alpine select component -->
-                <div x-data="selectGymCode()" class="position-relative">
-                    <input type="text" class="form-control" placeholder="Search Gym" x-model="searchGym"
-                        @focus="openGym = true; fetchCodesDebouncedGym()" @input="onInputGym"
-                        @keydown.escape="openGym = false" autocomplete="off" />
-
-                    <input type="hidden" x-ref="hiddenValueGym" name="gym_id">
-
-                    <div x-show="openGym" x-transition
-                        class="position-absolute w-100 bg-white border rounded mt-1 shadow-sm"
-                        style="max-height: 220px; overflow-y: auto; z-index: 999">
-                        <template x-if="isLoadingGym">
-                            <div class="p-2 text-center text-muted small">Loading...</div>
-                        </template>
-
-                        <template x-if="!isLoadingGym && codesGym.length === 0">
-                            <div class="p-2 text-center text-muted small">No results found.</div>
-                        </template>
-
-                        <template x-for="item in codesGym" :key="item.id">
-                            <div class="p-2 cursor-pointer hover-bg-light" @click="selectCodeGym(item)" tabindex="0">
-                                <span x-text="item.text"></span>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-                <div class="text-danger" x-text="errors.gym_id"></div>
+            <div class="col-6">
+                <label class="form-label fw-bold">Gym</label>
+                <select id="gym_id" name="gym_id" class="form-control"></select>
+                <div class="text-danger mt-1" x-text="errors.gym_id"></div>
             </div>
 
             <div class="col-12">
@@ -93,6 +42,47 @@
             </div>
 
         </x-modal>
+
+        <x-detail modalId="modalDetail">
+            <div class="col-12">
+                <table class="table table-striped table-hover table-sm align-middle mb-0">
+                    <tbody id="detail-user-body">
+                        <tr>
+                            <th>Name</th>
+                            <th id="detail-name"></th>
+                        </tr>
+                        <tr>
+                            <th>Type</th>
+                            <td id="detail-type"></td>
+                        </tr>
+                        <tr>
+                            <th>Description</th>
+                            <td id="detail-description"></td>
+                        </tr>
+                        <tr>
+                            <th>Credit Amount</th>
+                            <td id="detail-credit-amount"></td>
+                        </tr>
+                        <tr>
+                            <th>Duration Month</th>
+                            <td id="detail-duration-month"></td>
+                        </tr>
+                        <tr>
+                            <th>Valid Day</th>
+                            <td id="detail-valid-day"></td>
+                        </tr>
+                        <tr>
+                            <th>Price</th>
+                            <td id="detail-price"></td>
+                        </tr>
+                        <tr>
+                            <th>Status</th>
+                            <td id="detail-status"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </x-detail>
 
     </div>
 @endsection
