@@ -19,20 +19,20 @@ class M_MembershipPayment extends Model
 	protected $fillable = [
 		'membership_id',
 		'payment_method_id',
-		'amount',
-		'payment_date',
-		'transaction_reference',
-		'notes',
-		'status',
-		'proof_image',
+		'mp_amount',
+		'mp_payment_date',
+		'mp_transaction_reference',
+		'mp_note',
+		'mp_status',
+		'mp_proof_image',
 		'created_by',
 		'updated_by',
 	];
 
 	// Casting fields
 	protected $casts = [
-		'amount' => 'decimal:2',
-		'payment_date' => 'date',
+		'mp_amount' => 'integer',
+		'mp_payment_date' => 'date',
 	];
 
 	/**
@@ -72,6 +72,6 @@ class M_MembershipPayment extends Model
 	 */
 	public function transactionProfits()
 	{
-		return $this->hasMany(M_TransactionProfit::class, 'membership_payment_id');
+		return $this->hasMany(M_ProfitTransaction::class, 'membership_payment_id');
 	}
 }
