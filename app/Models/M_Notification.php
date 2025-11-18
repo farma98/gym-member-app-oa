@@ -18,17 +18,17 @@ class M_Notification extends Model
 	// Mass assignable fields
 	protected $fillable = [
 		'user_id',
-		'title',
-		'message',
-		'is_read',
-		'type',
+		'nt_title',
+		'nt_message',
+		'nt_is_read',
+		'nt_type',
 		'created_by',
 		'updated_by',
 	];
 
 	// Casting fields
 	protected $casts = [
-		'is_read' => 'boolean',
+		'nt_is_read' => 'boolean',
 	];
 
 	/**
