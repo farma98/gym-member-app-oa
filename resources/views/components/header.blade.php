@@ -1,8 +1,29 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    @props([
+        'breadcrumb1' => '',
+        'breadcrumb2' => '',
+        'breadcrumb3' => '',
+        'link1' => '#',
+        'link2' => '#',
+        'link3' => '#',
+    ])
+
     <h4 class="py-2 breadcrumb-wrapper mb-0">
-        <span class="text-muted fw-light">{{ $breadcrumb1 }} /</span>
-        <span class="text-muted fw-light">{{ $breadcrumb2 }} /</span>
-        {{ $breadcrumb3 }}
+        {{-- Breadcrumb 1 selalu link abu-abu --}}
+        <a href="{{ $link1 }}" class="text-muted fw-light">{{ $breadcrumb1 }}</a>
+
+        {{-- Jika breadcrumb2 ada dan breadcrumb3 belum ada (total 2 breadcrumb) --}}
+        @if ($breadcrumb2 && !$breadcrumb3)
+            /
+            <a href="{{ $link2 }}" class="fw-bold text-dark">{{ $breadcrumb2 }}</a>
+
+            {{-- Jika ada breadcrumb3 (total 3 breadcrumb) --}}
+        @elseif ($breadcrumb2 && $breadcrumb3)
+            /
+            <a href="javascript:void(0);" class="text-muted fw-light">{{ $breadcrumb2 }}</a>
+            /
+            <a href="javascript:void(0);" class="fw-bold text-dark">{{ $breadcrumb3 }}</a>
+        @endif
     </h4>
 
     <template x-if="!isUpdateMode">
