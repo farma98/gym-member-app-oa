@@ -18,20 +18,18 @@ class M_GymReview extends Model
 	// Mass assignable fields
 	protected $fillable = [
 		'gym_id',
-		'user_id',
 		'membership_id',
-		'rating',
-		'review',
-		'is_approved',
-		'status',
+		'gr_rating',
+		'gr_review',
+		'gr_is_approved',
 		'created_by',
 		'updated_by',
 	];
 
 	// Casting fields
 	protected $casts = [
-		'rating' => 'integer',
-		'is_approved' => 'boolean',
+		'gr_rating' => 'integer',
+		'gr_is_approved' => 'boolean',
 	];
 
 	/**
@@ -40,14 +38,6 @@ class M_GymReview extends Model
 	public function gym()
 	{
 		return $this->belongsTo(M_Gym::class, 'gym_id');
-	}
-
-	/**
-	 * Relasi ke User yang membuat review
-	 */
-	public function user()
-	{
-		return $this->belongsTo(M_User::class, 'user_id');
 	}
 
 	/**
