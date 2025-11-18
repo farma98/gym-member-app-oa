@@ -15,10 +15,14 @@ return new class extends Migration
 			$table->id();
 			$table->foreignId('user_id')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('plan_id')->constrained('tbl_plans')->onDelete('cascade');
-			$table->date('mb_start_date');
-			$table->date('mb_end_date');
-			$table->integer('mb_remaining_credit')->default(0);
-			$table->enum('mb_status', ['active', 'inactive', 'cancelled'])->default('active');
+			$table->text('m_qrcode_path')->nullable();
+			$table->text('m_qrcode_base64')->nullable();
+			$table->text('m_token')->nullable();
+			$table->date('m_start_date')->nullable();
+			$table->date('m_end_date')->nullable();
+			$table->integer('m_remaining_credit')->default(0);
+			$table->integer('m_remaining_duration')->default(0);
+			$table->enum('m_status', ['active', 'inactive', 'cancelled'])->default('active');
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

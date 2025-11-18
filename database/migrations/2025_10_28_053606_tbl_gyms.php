@@ -22,7 +22,7 @@ return new class extends Migration
 			$table->string('g_website', 100)->nullable();
 			$table->time('g_opening_time')->nullable();
 			$table->time('g_closing_time')->nullable();
-			$table->string('g_logo', 255)->nullable();
+			$table->string('g_photo', 255)->nullable();
 			$table->string('g_latitude', 50)->nullable();
 			$table->string('g_longitude', 50)->nullable();
 			$table->boolean('g_is_active')->default(true);

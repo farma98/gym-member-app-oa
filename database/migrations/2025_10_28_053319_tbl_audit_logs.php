@@ -16,6 +16,7 @@ return new class extends Migration
 			$table->foreignId('user_id')->constrained('tbl_users')->onDelete('cascade');
 			$table->string('al_action');
 			$table->text('al_description')->nullable();
+			$table->text('al_data')->nullable();
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

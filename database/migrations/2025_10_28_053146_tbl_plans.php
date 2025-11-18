@@ -19,7 +19,7 @@ return new class extends Migration
 			$table->integer('pl_credit_amount')->nullable();
 			$table->integer('pl_duration_month')->nullable();
 			$table->integer('pl_valid_day')->nullable();
-			$table->decimal('pl_price', 10, 2)->default(0.00);
+			$table->bigInteger('pl_price')->default(0);
 			$table->boolean('pl_is_active')->default(true);
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');

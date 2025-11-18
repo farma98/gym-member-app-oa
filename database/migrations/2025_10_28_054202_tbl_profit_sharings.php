@@ -14,11 +14,13 @@ return new class extends Migration
 		Schema::create('tbl_profit_sharings', function (Blueprint $table) {
 			$table->id();
 			$table->foreignId('plan_gym_id')->constrained('tbl_plan_gyms')->onDelete('cascade');
-			$table->decimal('ps_app_percentage', 5, 2)->default(0.00);
+			$table->integer('ps_app_percentage')->default(0);
 			$table->integer('ps_app_flat_fee')->default(0);
-			$table->decimal('ps_gym_percentage', 5, 2)->default(0.00);
+			$table->integer('ps_gym_percentage')->default(0);
 			$table->integer('ps_gym_flat_fee')->default(0);
 			$table->boolean('ps_is_active')->default(true);
+			$table->tinyInteger('ps_daily_limit')->default(0);
+			$table->tinyInteger('ps_weekly_limit')->default(0);
 			// $table->datetime('ps_start_date');
 			// $table->datetime('ps_end_date');
 

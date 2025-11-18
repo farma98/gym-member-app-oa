@@ -14,6 +14,7 @@ return new class extends Migration
 		Schema::create('tbl_payment_methods', function (Blueprint $table) {
 			$table->id();
 			$table->string('pm_name', 100)->unique();
+			$table->enum('pm_type', ['manual', 'otomatis'])->default('manual');
 			$table->text('pm_description')->nullable();
 			$table->text('pm_photo')->nullable();
 			$table->boolean('pm_is_active')->default(true);

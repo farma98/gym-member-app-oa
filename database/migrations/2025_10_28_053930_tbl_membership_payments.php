@@ -15,10 +15,10 @@ return new class extends Migration
 			$table->id();
 			$table->foreignId('membership_id')->constrained('tbl_memberships')->onDelete('cascade');
 			$table->foreignId('payment_method_id')->constrained('tbl_payment_methods')->onDelete('cascade');
-			$table->decimal('mp_amount', 10, 2);
+			$table->bigInteger('mp_amount')->default(0);
 			$table->date('mp_payment_date');
 			$table->string('mp_transaction_reference')->unique();
-			$table->text('mp_notes')->nullable();
+			$table->text('mp_note')->nullable();
 			$table->enum('mp_status', ['pending', 'completed', 'failed'])->default('pending');
 			$table->text('mp_proof_image')->nullable();
 

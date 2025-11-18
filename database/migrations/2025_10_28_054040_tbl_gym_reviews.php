@@ -14,7 +14,6 @@ return new class extends Migration
 		Schema::create('tbl_gym_reviews', function (Blueprint $table) {
 			$table->id();
 			$table->foreignId('gym_id')->constrained('tbl_gyms')->onDelete('cascade');
-			$table->foreignId('user_id')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('membership_id')->constrained('tbl_memberships')->onDelete('cascade');
 			$table->tinyInteger('gr_rating')->unsigned();
 			$table->text('gr_review')->nullable();
