@@ -11,9 +11,9 @@
                         <img src="{{ asset('assets/img/pages/profile-banner.png') }}" alt="Banner image" class="rounded-top" />
                     </div>
                     <div class="user-profile-header d-flex flex-column flex-sm-row text-sm-start text-center mb-4">
-                        <div class="flex-shrink-0 mt-n2 mx-sm-0 mx-auto">
-                            <img src="{{ asset('assets/img/avatars/1.png') }}" alt="user image"
-                                class="d-block h-auto ms-0 ms-sm-4 rounded-3 user-profile-img" />
+                        <div class="flex-shrink-0 mx-sm-0 mx-auto" style="margin-top: -100px;">
+                            <img src="{{ $data['data']->photo ? $data['data']->photo : 'assets/img/default-user.png' }}"
+                                alt="user image" class="d-block h-auto ms-0 ms-sm-4 rounded-3 user-profile-img" />
                         </div>
                         <div class="flex-grow-1 mt-3 mt-sm-5">
                             <div
