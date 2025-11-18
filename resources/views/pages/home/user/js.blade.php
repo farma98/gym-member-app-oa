@@ -1,13 +1,14 @@
-<script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('userDataManagement', () => ({
             modalTitle: 'Add User Data',
+            modalTitleDetail: 'Detail User Data',
             isSubmitting: false,
             isLoadingModal: false,
             isUpdateMode: false,
+            previewPhoto: null,
             errors: {},
             table: null,
             form: {
@@ -23,17 +24,119 @@
                 city_id: '',
                 password: '',
                 address: '',
-                photo: '',
+                photo: null,
                 status: 1,
+            },
+            roleSelect: null,
+            provinceSelect: null,
+            citySelect: null,
+            showPasswordRules: false,
+            passwordValidation: {
+                hasLower: false,
+                hasUpper: false,
+                hasNumber: false,
+                hasSymbol: false,
+                minLength: false,
             },
 
             init() {
+                // destroy instance lama jika ada
+                if (this.roleSelect) {
+                    this.roleSelect.destroy();
+                    this.roleSelect = null;
+                }
+                if (this.provinceSelect) {
+                    this.provinceSelect.destroy();
+                    this.provinceSelect = null;
+                }
+                if (this.citySelect) {
+                    this.citySelect.destroy();
+                    this.citySelect = null;
+                }
+
+                this.roleSelect = new TomSelect('#role_id', {
+                    valueField: 'id',
+                    labelField: 'text',
+                    searchField: 'text',
+                    placeholder: 'Choose Role',
+                    load: function(query, callback) {
+                        let url = "{{ route('role.select') }}";
+                        if (query.length > 0) url +=
+                            `?term=${encodeURIComponent(query)}`;
+
+                        fetch(url)
+                            .then(res => res.json())
+                            .then(json => callback(json.results || []))
+                            .catch(() => callback());
+                    }
+                });
+
+                this.provinceSelect = new TomSelect('#province_id', {
+                    valueField: 'id',
+                    labelField: 'text',
+                    searchField: 'text',
+                    placeholder: 'Choose Province',
+                    load: function(query, callback) {
+                        let url = "{{ route('province.select') }}";
+                        if (query.length > 0) url +=
+                            `?term=${encodeURIComponent(query)}`;
+
+                        fetch(url)
+                            .then(res => res.json())
+                            .then(json => callback(json.results || []))
+                            .catch(() => callback());
+                    }
+                });
+
+                this.citySelect = new TomSelect('#city_id', {
+                    valueField: 'id',
+                    labelField: 'text',
+                    searchField: 'text',
+                    placeholder: 'Choose City',
+                    load: (query, callback) => {
+                        let province_id = this.form.province_id;
+                        if (!province_id) {
+                            callback([]);
+                            return;
+                        }
+
+                        let url =
+                            `{{ route('province.selectByProvinceById', '') }}/${province_id}`;
+                        if (query.length > 0) url +=
+                            `?search=${encodeURIComponent(query)}`;
+
+                        fetch(url)
+                            .then(res => res.json())
+                            .then(json => callback(json.results || []))
+                            .catch(() => callback());
+                    }
+                });
+
+                this.roleSelect.on('change', (val) => {
+                    this.form.role_id = val;
+                });
+
+                // Bind event
+                this.provinceSelect.on('change', (val) => {
+                    this.form.province_id = val;
+                    this.citySelect.clear();
+                    this.citySelect.clearOptions();
+                    this.citySelect.load('');
+                });
+
+                this.citySelect.on('change', (val) => {
+                    this.form.city_id = val;
+                });
+
                 // ✅ Inisialisasi DataTable (sekali saja)
                 if (!$.fn.dataTable.isDataTable('#datatable')) {
                     this.table = $('#datatable').DataTable({
                         processing: true,
                         serverSide: true,
                         scrollX: true,
+                        scrollY: '400px', // ✅ tetap gunakan px, bukan angka saja
+                        scrollCollapse: true,
+                        deferRender: true,
                         ajax: {
                             url: '{{ route('user') }}',
                             error: function(xhr) {
@@ -47,6 +150,9 @@
                         columns: [{
                                 data: 'DT_RowIndex',
                                 name: 'DT_RowIndex'
+                            },
+                            {
+                                data: 'photo'
                             },
                             {
                                 data: 'r_name'
@@ -72,43 +178,37 @@
                             }
                         ],
                         columnDefs: [{
-                                targets: [0, 6],
+                                targets: [0, 1, 7, 8],
                                 className: "text-center"
                             },
                             {
                                 orderable: false,
-                                targets: [6, 7]
+                                targets: [7, 1, 8]
                             },
                             {
                                 searchable: false,
-                                targets: [0, 7]
+                                targets: [0, 1, 8]
                             }
-                        ]
+                        ],
+                        language: {
+                            emptyTable: "<div style='height:300px; display:flex; align-items:center; justify-content:center;'>No data available</div>"
+                        },
+                        initComplete: function() {
+                            $('.dataTables_scrollBody').css('min-height',
+                                '400px'); // ✅ Pastikan tinggi minimal tampil
+                        }
                     });
                 } else {
                     this.table = $('#datatable').DataTable();
                 }
 
-                // ✅ Bind tombol edit/delete
+                // ✅ Bind tombol detail/edit/delete
+                $('#datatable').on('click', '.btn-detail', e => this.detailItem($(e.currentTarget)
+                    .data('id')));
                 $('#datatable').on('click', '.btn-edit', e => this.editItem($(e.currentTarget).data(
                     'id')));
                 $('#datatable').on('click', '.btn-delete', e => this.deleteItem($(e.currentTarget)
                     .data('id')));
-
-                // Listen for role selected from child component
-                window.addEventListener('selected-role', e => {
-                    this.form.role_id = e.detail.id;
-                });
-
-                // Listen for city selected from child component
-                window.addEventListener('selected-city', e => {
-                    this.form.city_id = e.detail.id;
-                });
-
-                // Listen for province selected from child component
-                window.addEventListener('selected-province', e => {
-                    this.form.province_id = e.detail.id;
-                });
 
                 // Reset modal on close
                 const modalEl = document.getElementById('modal');
@@ -123,6 +223,10 @@
                 setTimeout(() => {
                     this.isLoadingModal = false; // sembunyikan loading
                     new bootstrap.Modal(document.getElementById('modal')).show();
+
+                    // 🔥 langsung load data
+                    this.roleSelect.load("");
+                    this.provinceSelect.load("");
                 }, 500);
 
             },
@@ -145,11 +249,52 @@
                     status: 1
                 };
                 this.errors = {};
+                // ✅ Tambahkan baris ini untuk reset preview photo
+                this.previewPhoto = null;
+
+                // ✅ Reset input file juga
+                if (this.$refs.photoInput) this.$refs.photoInput.value = '';
+
+                if (this.roleSelect) {
+                    this.roleSelect.clear();
+                    this.roleSelect.clearOptions();
+                }
+                if (this.provinceSelect) {
+                    this.provinceSelect.clear();
+                    this.provinceSelect.clearOptions();
+                }
+                if (this.citySelect) {
+                    this.citySelect.clear();
+                    this.citySelect.clearOptions();
+                }
+            },
+
+            validatePassword() {
+                const pw = this.form.password || '';
+                this.passwordValidation = {
+                    hasLower: /[a-z]/.test(pw),
+                    hasUpper: /[A-Z]/.test(pw),
+                    hasNumber: /[0-9]/.test(pw),
+                    hasSymbol: /[\W_]/.test(pw),
+                    minLength: pw.length >= 8
+                };
+            },
+
+            hidePasswordRules() {
+                // Sembunyikan aturan password ketika field kosong
+                if (this.form.password.trim() === '') {
+                    this.showPasswordRules = false;
+                }
             },
 
             async submitForm() {
                 this.isSubmitting = true;
                 this.errors = {};
+
+                const formData = new FormData();
+                for (const key in this.form) {
+                    formData.append(key, this.form[key]);
+                }
 
                 try {
                     const isUpdate = !!this.form.id;
@@ -157,16 +302,16 @@
                         '{{ route('user.update', ['id' => ':id']) }}'.replace(':id', this.form
                             .id) :
                         '{{ route('user.store') }}';
-                    const method = isUpdate ? 'PUT' : 'POST';
+
+                    if (isUpdate) formData.append('_method', 'PUT');
 
                     const response = await fetch(url, {
-                        method,
+                        method: 'POST',
                         headers: {
                             'X-CSRF-TOKEN': document.querySelector(
-                                'meta[name="csrf-token"]').content,
-                            'Content-Type': 'application/x-www-form-urlencoded'
+                                'meta[name="csrf-token"]').content
                         },
-                        body: new URLSearchParams(this.form)
+                        body: formData
                     });
 
                     const data = await response.json();
@@ -187,6 +332,55 @@
                 }
             },
 
+            async detailItem(id) {
+                try {
+                    const res = await fetch('{{ route('user.show', ['id' => ':id']) }}'.replace(
+                        ':id', id));
+                    const json = await res.json();
+
+                    if (!json.status) {
+                        toastr.error(json.message || 'Data not found.', 'Error');
+                        return;
+                    }
+
+                    const data = json.data;
+
+                    // isi nilai ke tabel
+                    document.getElementById('detail-photo').innerHTML = data.photo ?
+                        `<img src="${data.photo}" class="img-thumbnail" style="width:100px;height:100px;">` :
+                        '-';
+                    document.getElementById('detail-name').textContent = data.name ?? '-';
+                    document.getElementById('detail-username').textContent = data.username ??
+                        '-';
+                    document.getElementById('detail-email').textContent = data.email ?? '-';
+                    document.getElementById('detail-phone').textContent = data.phone ?? '-';
+                    document.getElementById('detail-role').textContent = data.r_name ?? '-';
+                    document.getElementById('detail-province').textContent = data.p_name ?? '-';
+                    document.getElementById('detail-city').textContent = data.c_name ?? '-';
+                    document.getElementById('detail-birth').textContent = data.birth_date ?
+                        new Date(data.birth_date).toLocaleDateString('id-ID', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric'
+                        }) :
+                        '-';
+                    document.getElementById('detail-gender').textContent = String(data.gender)
+                        .toUpperCase() ?? '-';
+                    document.getElementById('detail-address').textContent = data.address ?? '-';
+                    document.getElementById('detail-status').innerHTML = data.status == 1 ?
+                        '<span class="badge bg-success">Active</span>' :
+                        '<span class="badge bg-danger">Inactive</span>';
+
+                    // tampilkan modal
+                    this.modalTitleDetail = 'Detail User Data';
+                    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById(
+                        'modalDetail'));
+                    modal.show();
+                } catch (err) {
+                    toastr.error('Failed to load data.', 'Error');
+                }
+            },
+
             async editItem(id) {
                 try {
                     const res = await fetch('{{ route('user.edit', ['id' => ':id']) }}'.replace(
@@ -200,32 +394,27 @@
                     };
                     this.errors = {};
 
-                    // 🔽 Tambahkan ini untuk update komponen selectRoleCode
-                    window.dispatchEvent(new CustomEvent('set-role', {
-                        detail: {
-                            id: data.data.role_id,
-                            text: data.data.role?.r_name ?? data.data.r_name ??
-                                ''
-                        }
-                    }));
+                    this.roleSelect.addOption({
+                        id: data.data.role_id,
+                        text: data.data.r_name
+                    });
+                    this.roleSelect.setValue(data.data.role_id);
 
-                    // 🔽 Tambahkan ini untuk update komponen selectProvinceCode
-                    window.dispatchEvent(new CustomEvent('set-province', {
-                        detail: {
-                            id: data.data.province_id,
-                            text: data.data.province?.p_name ?? data.data.p_name ??
-                                ''
-                        }
-                    }));
+                    this.provinceSelect.addOption({
+                        id: data.data.province_id,
+                        text: data.data.p_name
+                    });
+                    this.provinceSelect.setValue(data.data.province_id);
 
-                    // 🔽 Tambahkan ini untuk update komponen selectCityCode
-                    window.dispatchEvent(new CustomEvent('set-city', {
-                        detail: {
-                            id: data.data.city_id,
-                            text: data.data.city?.c_name ?? data.data.c_name ??
-                                ''
-                        }
-                    }));
+                    this.citySelect.addOption({
+                        id: data.data.city_id,
+                        text: data.data.c_name
+                    });
+                    this.citySelect.setValue(data.data.city_id);
+
+                    // 🔥 load semua data
+                    this.roleSelect.load("");
+                    this.provinceSelect.load("");
 
                     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById(
                         'modal'));
@@ -276,195 +465,35 @@
                 document.body.classList.remove('modal-open');
                 document.body.style.removeProperty('padding-right');
             },
-        }));
 
-        Alpine.data('selectRoleCode', () => ({
-            searchRole: '',
-            codesRole: [],
-            openRole: false,
-            isLoadingRole: false,
-            selectedRole: null,
-            fetchCodesDebouncedRole: _.debounce(function() {
-                this.fetchCodesRole();
-            }, 400),
+            closeModalDetail() {
+                const modalEl = document.getElementById('modalDetail');
+                const modalInstance = bootstrap.Modal.getInstance(modalEl);
+                if (modalInstance) modalInstance.hide();
 
-            async fetchCodesRole() {
-                this.isLoadingRole = true;
+                // ✅ Bersihkan backdrop manual
+                document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+                document.body.classList.remove('modal-open');
+                document.body.style.removeProperty('padding-right');
+            },
 
-                try {
-                    const term = this.searchRole.trim();
-                    const url = term ?
-                        `{{ route('role.select') }}?term=${term}` :
-                        `{{ route('role.select') }}`; // tampilkan semua jika kosong
-
-                    const res = await fetch(url);
-                    const data = await res.json();
-                    this.codesRole = data.results || [];
-                } catch (e) {
-                    this.codesRole = [];
-                } finally {
-                    this.isLoadingRole = false;
+            handlePhotoChange(event) {
+                const file = event.target.files[0];
+                if (file) {
+                    this.form.photo = file;
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        this.previewPhoto = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
                 }
             },
 
-            onInputRole() {
-                this.openRole = true;
-                this.fetchCodesDebouncedRole();
+            removePhoto() {
+                this.form.photo = null;
+                this.previewPhoto = null;
+                if (this.$refs.photoInput) this.$refs.photoInput.value = '';
             },
-
-            selectCodeRole(item) {
-                this.selectedRole = item;
-                this.searchRole = item.text;
-                this.openRole = false;
-                this.$refs.hiddenValueRole.value = item.id;
-                this.$dispatch('selected-role', item);
-            },
-
-            init() {
-                document.addEventListener('click', (e) => {
-                    if (!this.$el.contains(e.target)) this.openRole = false;
-                });
-
-                // 🔽 Dengarkan event set-role dari parent (edit mode)
-                window.addEventListener('set-role', (e) => {
-                    const {
-                        id,
-                        text
-                    } = e.detail;
-                    this.selectedRole = {
-                        id: id,
-                        text: text
-                    };
-                    this.searchRole = text;
-                    this.$refs.hiddenValueRole.value = id;
-                });
-            }
-        }));
-
-        Alpine.data('selectProvinceCode', () => ({
-            searchProvince: '',
-            codesProvince: [],
-            openProvince: false,
-            isLoadingProvince: false,
-            selectedProvince: null,
-            fetchCodesDebouncedProvince: _.debounce(function() {
-                this.fetchCodesProvince();
-            }, 400),
-
-            async fetchCodesProvince() {
-                this.isLoadingProvince = true;
-
-                try {
-                    const term = this.searchProvince.trim();
-                    const url = term ?
-                        `{{ route('province.select') }}?term=${term}` :
-                        `{{ route('province.select') }}`; // tampilkan semua jika kosong
-
-                    const res = await fetch(url);
-                    const data = await res.json();
-                    this.codesProvince = data.results || [];
-                } catch (e) {
-                    this.codesProvince = [];
-                } finally {
-                    this.isLoadingProvince = false;
-                }
-            },
-
-            onInputProvince() {
-                this.openProvince = true;
-                this.fetchCodesDebouncedProvince();
-            },
-
-            selectCodeProvince(item) {
-                this.selectedProvince = item;
-                this.searchProvince = item.text;
-                this.openProvince = false;
-                this.$refs.hiddenValueProvince.value = item.id;
-                this.$dispatch('selected-province', item);
-            },
-
-            init() {
-                document.addEventListener('click', (e) => {
-                    if (!this.$el.contains(e.target)) this.openProvince = false;
-                });
-
-                // 🔽 Dengarkan event set-province dari parent (edit mode)
-                window.addEventListener('set-province', (e) => {
-                    const {
-                        id,
-                        text
-                    } = e.detail;
-                    this.selectedProvince = {
-                        id: id,
-                        text: text
-                    };
-                    this.searchProvince = text;
-                    this.$refs.hiddenValueProvince.value = id;
-                });
-            }
-        }));
-
-        Alpine.data('selectCityCode', () => ({
-            searchCity: '',
-            codesCity: [],
-            openCity: false,
-            isLoadingCity: false,
-            selectedCity: null,
-            fetchCodesDebouncedCity: _.debounce(function() {
-                this.fetchCodesCity();
-            }, 400),
-
-            async fetchCodesCity() {
-                this.isLoadingCity = true;
-
-                try {
-                    const term = this.searchCity.trim();
-                    const url = term ?
-                        `{{ route('city.select') }}?term=${term}` :
-                        `{{ route('city.select') }}`; // tampilkan semua jika kosong
-
-                    const res = await fetch(url);
-                    const data = await res.json();
-                    this.codesCity = data.results || [];
-                } catch (e) {
-                    this.codesCity = [];
-                } finally {
-                    this.isLoadingCity = false;
-                }
-            },
-
-            onInputCity() {
-                this.openCity = true;
-                this.fetchCodesDebouncedCity();
-            },
-
-            selectCodeCity(item) {
-                this.selectedCity = item;
-                this.searchCity = item.text;
-                this.openCity = false;
-                this.$refs.hiddenValueCity.value = item.id;
-                this.$dispatch('selected-city', item);
-            },
-
-            init() {
-                document.addEventListener('click', (e) => {
-                    if (!this.$el.contains(e.target)) this.openCity = false;
-                });
-
-                // 🔽 Dengarkan event set-city dari parent (edit mode)
-                window.addEventListener('set-city', (e) => {
-                    const {
-                        id,
-                        text
-                    } = e.detail;
-                    this.selectedCity = {
-                        id: id,
-                        text: text
-                    };
-                    this.searchCity = text;
-                    this.$refs.hiddenValueCity.value = id;
-                });
-            }
         }));
     });
 </script>

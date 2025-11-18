@@ -9,8 +9,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
 
 class C_User
 {
@@ -45,12 +48,20 @@ class C_User
 			$page = $pagination['page'];
 
 			$data = DB::table('tbl_users as u')
-				->select('u.id', 'u.name', 'u.username', 'u.email', 'u.phone', 'u.status', 'r.r_name')
+				->select('u.id', 'u.name', 'u.username', 'u.email', 'u.phone', 'u.status', 'r.r_name', 'u.photo')
 				->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
 				->where('u.id', '!=', 1)
 				->orderBy('u.created_at', 'desc')->get();
 			return DataTables::of($data)
 				->addIndexColumn()
+				->addColumn('photo', function ($row) {
+					if ($row->photo && file_exists(public_path($row->photo))) {
+						$photoUrl = asset($row->photo);
+						return '<img src="' . $photoUrl . '" alt="User Photo" width="45" height="45" class="rounded-circle border" />';
+					} else {
+						return '<img src="' . asset('assets/img/default-user.png') . '" alt="No Photo" width="45" height="45" class="rounded-circle border" />';
+					}
+				})
 				->addColumn('status', function ($row) {
 					if ($row->status == '1') {
 						return '<span class="badge bg-label-success">ACTIVE</span>';
@@ -59,17 +70,44 @@ class C_User
 					}
 				})
 				->addColumn('action', function ($row) {
-					$actionBtnEdit = '';
-					$actionBtnDelete = '';
-
-					if ($row->id != 1) {
-						$actionBtnEdit = '<a href="javascript:void(0)" class="btn-edit btn btn-label-warning btn-sm p-2 mx-1" data-id="' . Crypt::encrypt($row->id) . '"><i class="fas fa-pencil-alt"></i></a>';
-						$actionBtnDelete = '<a href="javascript:void(0)" class="btn-delete btn btn-label-danger btn-sm p-2" data-id="' . Crypt::encrypt($row->id) . '"><i class="fas fa-trash"></i></a>';
+					if ($row->id == 1) {
+						return '';
 					}
 
-					return $actionBtnEdit . $actionBtnDelete;
+					$encryptedId = Crypt::encrypt($row->id);
+
+					$dropdown = '
+						<div class="dropdown d-inline">
+							<button class="btn btn-sm btn-label-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+								<i class="fas fa-ellipsis-v"></i>
+							</button>
+							<ul class="dropdown-menu dropdown-menu-end shadow-sm">';
+
+					$dropdown .= '<li>
+									<a href="javascript:void(0)" class="dropdown-item btn-detail" data-id="' . $encryptedId . '">
+										<i class="fas fa-eye text-info me-2"></i> Detail
+									</a>
+								</li>';
+
+					$dropdown .= '<li>
+									<a href="javascript:void(0)" class="dropdown-item btn-edit" data-id="' . $encryptedId . '">
+										<i class="fas fa-pencil-alt text-warning me-2"></i> Edit
+									</a>
+								</li>';
+
+					$dropdown .= '<li><hr class="dropdown-divider"></li>
+								<li>
+									<a href="javascript:void(0)" class="dropdown-item text-danger btn-delete" data-id="' . $encryptedId . '">
+										<i class="fas fa-trash-alt me-2"></i> Hapus
+									</a>
+								</li>
+							</ul>
+						</div>
+					';
+					return $dropdown;
 				})
-				->rawColumns(['status', 'action'])
+
+				->rawColumns(['photo', 'status', 'action'])
 				->make(true);
 		}
 
@@ -112,6 +150,7 @@ class C_User
 				'city_id' => 'required',
 				'address' => 'required',
 				'status'  => 'required',
+				'photo'   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
 			], [
 				'name.required' => 'Must Be Filled.',
 				'username.required' => 'Must Be Filled.',
@@ -127,11 +166,14 @@ class C_User
 				'password.required' => 'Must Be Filled.',
 				'password.string' => 'Invalid Format.',
 				'password.min' => 'Minimum 8 Characters.',
-				'password.regex' => 'Invalid Format.',
+				'password.regex' => 'Passwords must contain lowercase letters, uppercase letters, numbers, and symbols.',
 				'province_id.required' => 'Must Be Filled.',
 				'city_id.required' => 'Must Be Filled.',
 				'address.required' => 'Must Be Filled.',
 				'status.required' => 'Must Be Filled.',
+				'photo.image' => 'Invalid Format.',
+				'photo.mimes' => 'Invalid Format.',
+				'photo.max' => 'Maximum 2MB.',
 			]);
 
 			if ($validator->fails()) {
@@ -139,6 +181,32 @@ class C_User
 					'status' => false,
 					'errors' => $validator->errors()
 				]);
+			}
+
+			$photoPath = null;
+			if ($request->hasFile('photo')) {
+				$file = $request->file('photo');
+				$filename = 'user_' . time() . '.jpg';
+				$path = public_path('uploads/user/' . $filename);
+
+				if (!file_exists(public_path('uploads/user'))) {
+					mkdir(public_path('uploads/user'), 0755, true);
+				}
+
+				// Inisialisasi ImageManager (gunakan GD driver)
+				$manager = new ImageManager(
+					driver: new Driver()
+				);
+
+				// Kompres dan resize gambar
+				$image = $manager->read($file->getRealPath())
+					->resize(800, null, function ($constraint) {
+						$constraint->aspectRatio();
+					})
+					->toJpeg(75)
+					->save($path);
+
+				$photoPath = 'uploads/user/' . $filename;
 			}
 
 			M_User::create([
@@ -154,8 +222,10 @@ class C_User
 				'address' => $request->address,
 				'password' => Hash::make($request->password),
 				'status' => $request->status,
+				'photo' => $photoPath,
 				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now()
+				'created_at' => Carbon::now(),
+				'updated_at' => null,
 			]);
 
 			DB::commit();
@@ -176,9 +246,37 @@ class C_User
 	/**
 	 * Display the specified resource.
 	 */
-	public function show(M_User $m_User)
+	public function show($idEncrypted)
 	{
-		//
+		try {
+			$id = Crypt::decrypt($idEncrypted);
+		} catch (DecryptException $e) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Invalid or corrupted ID.'
+			]);
+		}
+
+		$data = DB::table('tbl_users as u')
+			->select('u.id', 'u.name', 'u.username', 'u.email', 'u.phone', 'u.status', 'r.r_name', 'p.p_name', 'c.c_name', 'u.birth_date', 'u.gender', 'u.address', 'u.province_id', 'u.city_id', 'u.role_id', 'u.photo')
+			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
+			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
+			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
+			->where('u.id', $id)
+			->first();
+
+		if (!$data) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Data not found.'
+			]);
+		}
+
+		return response()->json([
+			'status' => true,
+			'message' => 'Data retrieved successfully.',
+			'data' => $data,
+		]);
 	}
 
 	/**
@@ -201,7 +299,7 @@ class C_User
 			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
 			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
 			->where('u.id', $id)
-			->orderBy('u.created_at', 'desc')->first();
+			->first();
 
 		if (!$data) {
 			return response()->json([
@@ -247,6 +345,7 @@ class C_User
 				'city_id' => 'required',
 				'address' => 'required',
 				'status' => 'required',
+				'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', // ✅ validasi foto
 			], [
 				'name.required' => 'Must Be Filled.',
 				'username.required' => 'Must Be Filled.',
@@ -265,7 +364,6 @@ class C_User
 				'status.required' => 'Must Be Filled.',
 			]);
 
-
 			if ($validator->fails()) {
 				return response()->json([
 					'status' => false,
@@ -273,7 +371,41 @@ class C_User
 				]);
 			}
 
-			$data->update([
+			// 🖼️ Handle Foto Baru
+			$photoPath = $data->photo; // default tetap pakai foto lama
+			if ($request->hasFile('photo')) {
+
+				// Hapus foto lama jika ada
+				if ($data->photo && file_exists(public_path($data->photo))) {
+					@unlink(public_path($data->photo));
+				}
+
+				$file = $request->file('photo');
+				$filename = 'user_' . time() . '.jpg';
+				$path = public_path('uploads/user/' . $filename);
+
+				if (!file_exists(public_path('uploads/user'))) {
+					mkdir(public_path('uploads/user'), 0755, true);
+				}
+
+				// Inisialisasi ImageManager (gunakan GD driver)
+				$manager = new ImageManager(
+					driver: new Driver()
+				);
+
+				// Kompres dan resize gambar
+				$image = $manager->read($file->getRealPath())
+					->resize(800, null, function ($constraint) {
+						$constraint->aspectRatio();
+					})
+					->toJpeg(75)
+					->save($path);
+
+				$photoPath = 'uploads/user/' . $filename;
+			}
+
+			// 📝 Update Data User
+			$updateData = [
 				'name' => $request->name,
 				'username' => $request->username,
 				'email' => $request->email,
@@ -287,7 +419,13 @@ class C_User
 				'status' => $request->status,
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
-			]);
+			];
+
+			if ($request->hasFile('photo')) {
+				$updateData['photo'] = $photoPath;
+			}
+
+			$data->update($updateData);
 
 			DB::commit();
 			return response()->json([
@@ -315,7 +453,7 @@ class C_User
 			abort(404);
 		}
 
-		$data = M_User::find($id);
+		$data = DB::table('tbl_users')->where('id', $id)->first();
 
 		if (!$data) {
 			return response()->json([
@@ -327,7 +465,13 @@ class C_User
 		try {
 			DB::beginTransaction();
 
-			$data->delete();
+			// Hapus file foto dan row dari tabel
+			if ($data->photo && Storage::exists('public/' . $data->photo)) {
+				Storage::delete('public/' . $data->photo);
+			}
+
+			// Hapus data review
+			DB::table('tbl_users')->where('id', $id)->delete();
 
 			DB::commit();
 			return response()->json([
@@ -351,7 +495,24 @@ class C_User
 		$results = M_User::where('name', 'LIKE', '%' . $term . '%')
 			->select('id', 'name as text') // ✅ ubah key jadi 'text'
 			->orderBy('name')
+			->where('role_id', '!=', 1)
 			->where('status', 1)
+			->limit(20)
+			->get();
+
+		return response()->json(['results' => $results]);
+	}
+
+	public function selectCustomer(Request $request)
+	{
+		$term = $request->input('term', $request->input('name', ''));
+
+		$results = M_User::where('name', 'LIKE', '%' . $term . '%')
+			->leftJoin('tbl_roles', 'tbl_users.role_id', '=', 'tbl_roles.id')
+			->select('tbl_users.id', 'tbl_users.name as text') // ✅ ubah key jadi 'text'
+			->orderBy('name')
+			->where('status', 1)
+			->where('r_level', 4)
 			->limit(20)
 			->get();
 
