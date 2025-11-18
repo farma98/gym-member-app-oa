@@ -100,7 +100,8 @@ class C_City
 				'c_name' => $request->c_name,
 				'province_id' => $request->province_id,
 				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now()
+				'created_at' => Carbon::now(),
+				'updated_at' => null,
 			]);
 
 			DB::commit();
@@ -140,7 +141,11 @@ class C_City
 			]);
 		}
 
-		$data = M_City::with('province')->find($id);
+		$data = DB::table('tbl_cities as c')
+			->leftJoin('tbl_provincies as p', 'c.province_id', '=', 'p.id')
+			->select('c.id', 'c.c_name', 'p.p_name', 'c.province_id')
+			->where('c.id', $id)
+			->first();
 
 		if (!$data) {
 			return response()->json([

@@ -15,14 +15,44 @@
                 c_name: '',
                 province_id: '',
             },
+            provinceSelect: null,
 
             init() {
+                if (this.provinceSelect) {
+                    this.provinceSelect.destroy();
+                    this.provinceSelect = null;
+                }
+
+                this.provinceSelect = new TomSelect('#province_id', {
+                    valueField: 'id',
+                    labelField: 'text',
+                    searchField: 'text',
+                    placeholder: 'Choose Province',
+                    load: function(query, callback) {
+                        let url = "{{ route('province.select') }}";
+                        if (query.length > 0) url +=
+                            `?term=${encodeURIComponent(query)}`;
+
+                        fetch(url)
+                            .then(res => res.json())
+                            .then(json => callback(json.results || []))
+                            .catch(() => callback());
+                    }
+                });
+
+                this.provinceSelect.on('change', (val) => {
+                    this.form.province_id = val;
+                });
+
                 // ✅ Inisialisasi DataTable (sekali saja)
                 if (!$.fn.dataTable.isDataTable('#datatable')) {
                     this.table = $('#datatable').DataTable({
                         processing: true,
                         serverSide: true,
                         scrollX: true,
+                        scrollY: '400px', // ✅ tetap gunakan px, bukan angka saja
+                        scrollCollapse: true,
+                        deferRender: true,
                         ajax: {
                             url: '{{ route('city') }}',
                             error: function(xhr) {
@@ -54,13 +84,20 @@
                             },
                             {
                                 orderable: false,
-                                targets: [2, 3]
+                                targets: [3]
                             },
                             {
                                 searchable: false,
                                 targets: [0, 2, 3]
                             }
-                        ]
+                        ],
+                        language: {
+                            emptyTable: "<div style='height:300px; display:flex; align-items:center; justify-content:center;'>No data available</div>"
+                        },
+                        initComplete: function() {
+                            $('.dataTables_scrollBody').css('min-height',
+                                '400px'); // ✅ Pastikan tinggi minimal tampil
+                        }
                     });
                 } else {
                     this.table = $('#datatable').DataTable();
@@ -90,6 +127,9 @@
                 setTimeout(() => {
                     this.isLoadingModal = false; // sembunyikan loading
                     new bootstrap.Modal(document.getElementById('modal')).show();
+
+                    // 🔥 langsung load data
+                    this.provinceSelect.load("");
                 }, 500);
 
             },
@@ -101,6 +141,11 @@
                     province_id: ''
                 };
                 this.errors = {};
+
+                if (this.provinceSelect) {
+                    this.provinceSelect.clear();
+                    this.provinceSelect.clearOptions();
+                }
             },
 
             async submitForm() {
@@ -154,22 +199,23 @@
                             ':id', id));
                     const data = await res.json();
 
+                    console.log(data);
+
                     this.modalTitle = 'Edit City Data';
                     this.form = {
                         id: data.data.id,
                         c_name: data.data.c_name,
-                        province_id: data.data.province_id
                     };
                     this.errors = {};
 
-                    // 🔽 Tambahkan ini untuk update komponen selectProvinceCode
-                    window.dispatchEvent(new CustomEvent('set-province', {
-                        detail: {
-                            id: data.data.province_id,
-                            text: data.data.province?.p_name ?? data.data.p_name ??
-                                ''
-                        }
-                    }));
+                    this.provinceSelect.addOption({
+                        id: data.data.province_id,
+                        text: data.data.p_name
+                    });
+                    this.provinceSelect.setValue(data.data.province_id);
+
+                    // 🔥 load semua data
+                    this.provinceSelect.load("");
 
                     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById(
                         'modal'));
@@ -220,69 +266,6 @@
                 document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
                 document.body.classList.remove('modal-open');
                 document.body.style.removeProperty('padding-right');
-            }
-        }));
-
-        Alpine.data('selectProvinceCode', () => ({
-            search: '',
-            codes: [],
-            open: false,
-            isLoading: false,
-            selected: null,
-            fetchCodesDebounced: _.debounce(function() {
-                this.fetchCodes();
-            }, 400),
-
-            async fetchCodes() {
-                this.isLoading = true;
-
-                try {
-                    const term = this.search.trim();
-                    const url = term ?
-                        `{{ route('province.select') }}?term=${term}` :
-                        `{{ route('province.select') }}`; // tampilkan semua jika kosong
-
-                    const res = await fetch(url);
-                    const data = await res.json();
-                    this.codes = data.results || [];
-                } catch (e) {
-                    this.codes = [];
-                } finally {
-                    this.isLoading = false;
-                }
-            },
-
-            onInput() {
-                this.open = true;
-                this.fetchCodesDebounced();
-            },
-
-            selectCode(item) {
-                this.selected = item;
-                this.search = item.text;
-                this.open = false;
-                this.$refs.hiddenValue.value = item.id;
-                this.$dispatch('selected-province', item);
-            },
-
-            init() {
-                document.addEventListener('click', (e) => {
-                    if (!this.$el.contains(e.target)) this.open = false;
-                });
-
-                // 🔽 Dengarkan event set-province dari parent (edit mode)
-                window.addEventListener('set-province', (e) => {
-                    const {
-                        id,
-                        text
-                    } = e.detail;
-                    this.selected = {
-                        id: id,
-                        text: text
-                    };
-                    this.search = text;
-                    this.$refs.hiddenValue.value = id;
-                });
             }
         }));
     });
