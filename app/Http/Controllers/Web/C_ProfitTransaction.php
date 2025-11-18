@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Models\M_TransactionProfit;
+use App\Models\M_ProfitTransaction;
 use Illuminate\Http\Request;
 
-class C_TransactionProfit
+class C_ProfitTransaction
 {
 	/**
 	 * Display a listing of the resource.
@@ -34,7 +34,7 @@ class C_TransactionProfit
 	/**
 	 * Display the specified resource.
 	 */
-	public function show(M_TransactionProfit $m_TransactionProfit)
+	public function show(M_ProfitTransaction $M_ProfitTransaction)
 	{
 		//
 	}
@@ -42,7 +42,7 @@ class C_TransactionProfit
 	/**
 	 * Show the form for editing the specified resource.
 	 */
-	public function edit(M_TransactionProfit $m_TransactionProfit)
+	public function edit(M_ProfitTransaction $M_ProfitTransaction)
 	{
 		//
 	}
@@ -50,7 +50,7 @@ class C_TransactionProfit
 	/**
 	 * Update the specified resource in storage.
 	 */
-	public function update(Request $request, M_TransactionProfit $m_TransactionProfit)
+	public function update(Request $request, M_ProfitTransaction $M_ProfitTransaction)
 	{
 		//
 	}
@@ -58,7 +58,7 @@ class C_TransactionProfit
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy(M_TransactionProfit $m_TransactionProfit)
+	public function destroy(M_ProfitTransaction $M_ProfitTransaction)
 	{
 		//
 	}

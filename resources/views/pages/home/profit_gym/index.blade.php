@@ -4,7 +4,8 @@
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y" x-data="profitDataPackage" x-init="init()">
 
-        <x-header :breadcrumb1="$data['breadcrumb'][0]['name']" :breadcrumb2="$data['breadcrumb'][1]['name']" :breadcrumb3="$data['breadcrumb'][2]['name']" />
+        <x-header :breadcrumb1="$data['breadcrumb'][0]['name'] ?? ''" :link1="$data['breadcrumb'][0]['link'] ?? '#'" :breadcrumb2="$data['breadcrumb'][1]['name'] ?? ''" :link2="$data['breadcrumb'][1]['link'] ?? '#'" :breadcrumb3="$data['breadcrumb'][2]['name'] ?? ''"
+            :link3="$data['breadcrumb'][2]['link'] ?? '#'" />
 
         <x-datatable :title="$data['title']" table-id="datatable">
             <x-slot name="thead">
@@ -16,6 +17,8 @@
                     <th>App (%)</th>
                     <th>Gym Fee(Rp)</th>
                     <th>Gym (%)</th>
+                    <th>Daily Limit</th>
+                    <th>Weekly Limit</th>
                     <th>Status</th>
                     <th>Option</th>
                 </tr>
@@ -37,7 +40,7 @@
             </div>
 
             <div class="col-6">
-                <label class="form-label">Gym Percentage($)</label>
+                <label class="form-label">Gym Percentage(%)</label>
                 <input type="number" class="form-control" x-model="form.ps_gym_percentage">
                 <div class="text-danger" x-text="errors.ps_gym_percentage"></div>
             </div>
@@ -46,6 +49,18 @@
                 <label class="form-label">Gym Flat Fee</label>
                 <input type="number" class="form-control" x-model="form.ps_gym_flat_fee">
                 <div class="text-danger" x-text="errors.ps_gym_flat_fee"></div>
+            </div>
+
+            <div class="col-6">
+                <label class="form-label">Daily Limit</label>
+                <input type="number" class="form-control" x-model="form.ps_daily_limit">
+                <div class="text-danger" x-text="errors.ps_daily_limit"></div>
+            </div>
+
+            <div class="col-6">
+                <label class="form-label">Weekly Limit</label>
+                <input type="number" class="form-control" x-model="form.ps_weekly_limit">
+                <div class="text-danger" x-text="errors.ps_weekly_limit"></div>
             </div>
 
         </x-modal>

@@ -15,7 +15,9 @@
                 ps_app_percentage: '',
                 ps_app_flat_fee: '',
                 ps_gym_percentage: '',
-                ps_gym_flat_fee: ''
+                ps_gym_flat_fee: '',
+                ps_daily_limit: '',
+                ps_weekly_limit: '',
             },
 
             init() {
@@ -25,6 +27,9 @@
                         processing: true,
                         serverSide: true,
                         scrollX: true,
+                        scrollY: '400px', // ✅ tetap gunakan px, bukan angka saja
+                        scrollCollapse: true,
+                        deferRender: true,
                         ajax: {
                             url: '{{ route('profit_gym') }}',
                             error: function(xhr) {
@@ -46,16 +51,22 @@
                                 data: 'g_name'
                             },
                             {
+                                data: 'ps_app_flat_fee'
+                            },
+                            {
                                 data: 'ps_app_percentage'
                             },
                             {
-                                data: 'ps_app_flat_fee'
+                                data: 'ps_gym_flat_fee'
                             },
                             {
                                 data: 'ps_gym_percentage'
                             },
                             {
-                                data: 'ps_gym_flat_fee'
+                                data: 'ps_daily_limit'
+                            },
+                            {
+                                data: 'ps_weekly_limit'
                             },
                             {
                                 data: 'pg_is_active'
@@ -66,18 +77,25 @@
                             }
                         ],
                         columnDefs: [{
-                                targets: [0, 7, 8],
+                                targets: [0, 3, 4, 5, 6, 7, 8, 9, 10],
                                 className: "text-center"
                             },
                             {
                                 orderable: false,
-                                targets: [8]
+                                targets: [9, 10]
                             },
                             {
                                 searchable: false,
-                                targets: [0, 8]
+                                targets: [0, 10]
                             }
-                        ]
+                        ],
+                        language: {
+                            emptyTable: "<div style='height:300px; display:flex; align-items:center; justify-content:center;'>No data available</div>"
+                        },
+                        initComplete: function() {
+                            $('.dataTables_scrollBody').css('min-height',
+                                '400px'); // ✅ Pastikan tinggi minimal tampil
+                        }
                     });
                 } else {
                     this.table = $('#datatable').DataTable();
@@ -112,7 +130,9 @@
                     ps_app_percentage: '',
                     ps_app_flat_fee: '',
                     ps_gym_percentage: '',
-                    ps_gym_flat_fee: ''
+                    ps_gym_flat_fee: '',
+                    ps_daily_limit: '',
+                    ps_weekly_limit: '',
                 };
                 this.errors = {};
             },

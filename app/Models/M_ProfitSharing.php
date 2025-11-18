@@ -23,6 +23,8 @@ class M_ProfitSharing extends Model
 		'ps_gym_percentage',
 		'ps_gym_flat_fee',
 		'ps_status',
+		'ps_daily_limit',
+		'ps_weekly_limit',
 		// 'ps_start_date',
 		// 'ps_end_date',
 		'created_by',
@@ -31,9 +33,9 @@ class M_ProfitSharing extends Model
 
 	// Casting fields ke tipe yang sesuai
 	protected $casts = [
-		'ps_app_percentage' => 'decimal:2',
+		'ps_app_percentage' => 'integer',
 		'ps_app_flat_fee' => 'integer',
-		'ps_gym_percentage' => 'decimal:2',
+		'ps_gym_percentage' => 'integer',
 		'ps_gym_flat_fee' => 'integer',
 		// 'ps_start_date' => 'datetime',
 		// 'ps_end_date' => 'datetime',

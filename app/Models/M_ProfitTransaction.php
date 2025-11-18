@@ -5,12 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class M_TransactionProfit extends Model
+class M_ProfitTransaction extends Model
 {
 	use HasFactory;
 
 	// Nama tabel jika tidak mengikuti konvensi Laravel
-	protected $table = 'tbl_transaction_profits';
+	protected $table = 'tbl_profit_transactions';
 
 	// Primary key (default 'id')
 	protected $primaryKey = 'id';
@@ -19,23 +19,23 @@ class M_TransactionProfit extends Model
 	protected $fillable = [
 		'gym_id',
 		'membership_payment_id',
-		'profit_sharing_id',
-		'app_amount',
-		'gym_amount',
-		'total_amount',
-		'status',
-		'transaction_date',
-		'remarks',
+		'tp_profit_sharing_id',
+		'tp_app_amount',
+		'tp_gym_amount',
+		'tp_total_amount',
+		'tp_status',
+		'tp_transaction_date',
+		'tp_remarks',
 		'created_by',
 		'updated_by',
 	];
 
 	// Cast fields ke tipe yang sesuai
 	protected $casts = [
-		'app_amount' => 'decimal:2',
-		'gym_amount' => 'decimal:2',
-		'total_amount' => 'decimal:2',
-		'transaction_date' => 'datetime',
+		'tp_app_amount' => 'decimal:2',
+		'tp_gym_amount' => 'decimal:2',
+		'tp_total_amount' => 'decimal:2',
+		'tp_transaction_date' => 'datetime',
 	];
 
 	/**

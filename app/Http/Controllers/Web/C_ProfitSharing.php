@@ -52,6 +52,18 @@ class C_ProfitSharing
 
 			return DataTables::of($data)
 				->addIndexColumn()
+				->addColumn('ps_app_flat_fee', function ($row) {
+					return formatRupiah($row->ps_app_flat_fee);
+				})
+				->addColumn('ps_gym_flat_fee', function ($row) {
+					return formatRupiah($row->ps_gym_flat_fee);
+				})
+				->addColumn('ps_daily_limit', function ($row) {
+					return $row->ps_daily_limit . ' x';
+				})
+				->addColumn('ps_weekly_limit', function ($row) {
+					return $row->ps_weekly_limit . ' x';
+				})
 				->addColumn('pg_is_active', function ($row) {
 					if ($row->pg_is_active == '1') {
 						return '<span class="badge bg-label-success">ACTIVE</span>';
@@ -64,7 +76,7 @@ class C_ProfitSharing
 
 					return $actionBtnEdit;
 				})
-				->rawColumns(['pg_is_active', 'action'])
+				->rawColumns(['ps_app_flat_fee', 'ps_gym_flat_fee', 'pg_is_active', 'action'])
 				->make(true);
 		}
 
@@ -150,14 +162,20 @@ class C_ProfitSharing
 
 			$validator = Validator::make($request->all(), [
 				'ps_app_percentage' => 'required',
-				'ps_app_flat_fee' => 'required',
+				'ps_app_flat_fee' => 'required|numeric',
 				'ps_gym_percentage' => 'required',
-				'ps_gym_flat_fee' => 'required'
+				'ps_gym_flat_fee' => 'required|numeric',
+				'ps_daily_limit' => 'required|numeric|gt:0',
+				'ps_weekly_limit' => 'required|numeric|gt:0',
 			], [
 				'ps_app_percentage.required' => 'Must Be Filled.',
 				'ps_app_flat_fee.required' => 'Must Be Filled.',
 				'ps_gym_percentage.required' => 'Must Be Filled.',
 				'ps_gym_flat_fee.required' => 'Must Be Filled.',
+				'ps_daily_limit.required' => 'Must Be Filled.',
+				'ps_weekly_limit.required' => 'Must Be Filled.',
+				'ps_daily_limit.gt' => 'Value cannot be 0.',
+				'ps_weekly_limit.gt' => 'Value cannot be 0.',
 			]);
 
 			if ($validator->fails()) {
@@ -172,6 +190,8 @@ class C_ProfitSharing
 				'ps_app_flat_fee'       => $request->ps_app_flat_fee,
 				'ps_gym_percentage'       => $request->ps_gym_percentage,
 				'ps_gym_flat_fee'       => $request->ps_gym_flat_fee,
+				'ps_daily_limit'       => $request->ps_daily_limit,
+				'ps_weekly_limit'       => $request->ps_weekly_limit,
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
