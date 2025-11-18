@@ -19,19 +19,24 @@ class M_Membership extends Model
 	protected $fillable = [
 		'user_id',
 		'plan_id',
-		'start_date',
-		'end_date',
-		'remaining_credit',
-		'status',
+		'm_qrcode_path',
+		'm_qrcode_base64',
+		'm_token',
+		'm_start_date',
+		'm_end_date',
+		'm_remaining_credit',
+		'm_remaining_duration',
+		'm_status',
 		'created_by',
 		'updated_by',
 	];
 
 	// Casting fields
 	protected $casts = [
-		'start_date' => 'date',
-		'end_date' => 'date',
-		'remaining_credit' => 'integer',
+		'm_start_date' => 'date',
+		'm_end_date' => 'date',
+		'm_remaining_credit' => 'integer',
+		'm_remaining_duration' => 'integer',
 	];
 
 	/**
