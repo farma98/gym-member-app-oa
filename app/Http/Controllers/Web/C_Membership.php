@@ -396,7 +396,7 @@ class C_Membership
 			DB::beginTransaction();
 
 			if ($photos->mp_proof_image && Storage::exists('public/' . $photos->mp_proof_image)) {
-				Storage::delete('public/' . $data->photo);
+				Storage::delete('public/' . $data->mp_proof_image);
 			}
 
 			DB::table('tbl_membership_payments')->where('membership_id', $id)->delete();
