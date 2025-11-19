@@ -114,6 +114,7 @@ class C_Role
 				'r_description'   => $request->r_description,
 				'created_by' => $request->user()->id,
 				'created_at' => Carbon::now(),
+				'updated_at' => null,
 			]);
 
 			$accessItems = $this->_getAccessItem();
