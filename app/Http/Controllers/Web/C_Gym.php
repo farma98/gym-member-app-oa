@@ -537,11 +537,16 @@ class C_Gym
 		try {
 			DB::beginTransaction();
 
+
+			if ($data->g_photo && Storage::exists('public/' . $photos->g_photo)) {
+				Storage::delete('public/' . $data->g_photo);
+			}
+
 			// Hapus file foto dan row dari tabel
 			foreach ($photos as $photo) {
 
-				if ($photo->g_photo && Storage::exists('public/' . $photo->g_photo)) {
-					Storage::delete('public/' . $photo->g_photo);
+				if ($photo->gp_photo && Storage::exists('public/' . $photo->gp_photo)) {
+					Storage::delete('public/' . $photo->gp_photo);
 				}
 			}
 

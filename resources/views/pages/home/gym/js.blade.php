@@ -1,5 +1,10 @@
-<script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- ✅ plugin geocoder (WAJIB) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+<script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
 
 <script>
     document.addEventListener('alpine:init', () => {
@@ -13,6 +18,8 @@
             table: null,
             previewSlides: [], // ✅ Tambahkan ini
             previewPhoto: null,
+            map: null,
+            marker: null,
             form: {
                 id: '',
                 g_name: '',
@@ -188,6 +195,8 @@
                     // 🔥 langsung load data
                     this.provinceSelect.load("");
                 }, 500);
+
+                setTimeout(() => this.initMap(), 600);
 
             },
 
@@ -378,6 +387,10 @@
                     // 🔥 load semua data
                     this.provinceSelect.load("");
 
+                    setTimeout(() => this.initMap(), 600);
+
+                    await this.reverseGeocode(data.data.g_latitude, data.data.g_longitude);
+
                     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById(
                         'modal'));
                     modal.show();
@@ -484,6 +497,211 @@
                 this.previewSlides.splice(index, 1);
                 this.form.slide_photos.splice(index, 1);
             },
+
+            initMap() {
+                setTimeout(() => {
+
+                    // Jika map SUDAH ada → tinggal refresh
+                    if (this.map) {
+                        this.map.invalidateSize();
+                        return;
+                    }
+
+                    const defaultLat = -6.200000;
+                    const defaultLng = 106.816666;
+
+                    const initialLat = this.form.g_latitude || defaultLat;
+                    const initialLng = this.form.g_longitude || defaultLng;
+
+                    // ✅ Map harus dibuat dulu
+                    this.map = L.map('map').setView([initialLat, initialLng], 13);
+
+                    // Tile layer
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                    }).addTo(this.map);
+
+                    // ================================
+                    // 🔥 BARU SETELAH MAP TERBUAT
+                    // ================================
+                    L.Control.geocoder({
+                            defaultMarkGeocode: false
+                        })
+                        .on('markgeocode', async (e) => {
+                            const center = e.geocode.center;
+
+                            this.form.g_latitude = center.lat;
+                            this.form.g_longitude = center.lng;
+
+                            await this.reverseGeocode(center.lat, center.lng);
+
+                            if (this.marker) {
+                                this.marker.setLatLng(center);
+                            } else {
+                                this.marker = L.marker(center, {
+                                    draggable: true
+                                }).addTo(this.map);
+                                this.marker.on("dragend", this
+                                    .updateLatLngFromMarker.bind(this));
+                            }
+
+                            this.map.setView(center, 16);
+                        })
+                        .addTo(this.map);
+                    // ================================
+
+                    // Marker (edit mode)
+                    if (this.form.g_latitude && this.form.g_longitude) {
+                        this.marker = L.marker([initialLat, initialLng], {
+                            draggable: true
+                        }).addTo(this.map);
+                        this.marker.on("dragend", (e) => {
+                            const pos = e.target.getLatLng();
+                            this.form.g_latitude = pos.lat;
+                            this.form.g_longitude = pos.lng;
+                        });
+                    }
+
+                    // Klik map → pindahkan marker
+                    this.map.on('click', (e) => {
+                        const {
+                            lat,
+                            lng
+                        } = e.latlng;
+
+                        this.form.g_latitude = lat;
+                        this.form.g_longitude = lng;
+
+                        this.reverseGeocode(lat, lng);
+
+                        if (this.marker) {
+                            this.marker.setLatLng([lat, lng]);
+                        } else {
+                            this.marker = L.marker([lat, lng], {
+                                draggable: true
+                            }).addTo(this.map);
+                            this.marker.on("dragend", this.updateLatLngFromMarker
+                                .bind(this));
+                        }
+                    });
+
+                    // Auto detect location (add mode)
+                    if (!this.form.id) {
+                        this.map.locate({
+                            setView: true,
+                            maxZoom: 16,
+                            enableHighAccuracy: true
+                        });
+
+                        this.map.once('locationfound', (e) => {
+                            const {
+                                lat,
+                                lng
+                            } = e.latlng;
+
+                            this.form.g_latitude = lat;
+                            this.form.g_longitude = lng;
+
+                            this.reverseGeocode(lat, lng);
+
+                            if (this.marker) {
+                                this.marker.setLatLng([lat, lng]);
+                            } else {
+                                this.marker = L.marker([lat, lng], {
+                                    draggable: true
+                                }).addTo(this.map);
+                                this.marker.on("dragend", this
+                                    .updateLatLngFromMarker.bind(this));
+                            }
+                        });
+                    }
+
+                    this.map.invalidateSize();
+
+                }, 300);
+            },
+
+            useCurrentLocation() {
+                if (!this.map) return;
+
+                this.map.locate({
+                    setView: true,
+                    maxZoom: 16,
+                    enableHighAccuracy: true
+                });
+
+                this.map.once('locationfound', (e) => {
+                    const {
+                        lat,
+                        lng
+                    } = e.latlng;
+
+                    this.form.g_latitude = lat;
+                    this.form.g_longitude = lng;
+
+                    // 🔥 Reset error saat update lokasi
+                    this.errors = {};
+
+                    if (this.marker) {
+                        this.marker.setLatLng([lat, lng]);
+                    } else {
+                        this.marker = L.marker([lat, lng], {
+                            draggable: true
+                        }).addTo(this.map);
+                        this.marker.on("dragend", this.updateLatLngFromMarker.bind(this));
+                    }
+                });
+
+                this.map.once('locationerror', () => {
+                    alert("Tidak dapat mengambil lokasi.");
+                });
+            },
+
+            updateLatLngFromMarker(e) {
+                const pos = e.target.getLatLng();
+                this.form.g_latitude = pos.lat;
+                this.form.g_longitude = pos.lng;
+
+                // 🔥 Reset error agar field lain tidak muncul warning
+                this.errors = {};
+            },
+
+            updateMarkerByInput() {
+                if (!this.map) return;
+
+                const lat = parseFloat(this.form.g_latitude);
+                const lng = parseFloat(this.form.g_longitude);
+
+                if (isNaN(lat) || isNaN(lng)) return;
+
+                this.reverseGeocode(lat, lng);
+
+                const newPos = [lat, lng];
+
+                if (this.marker) {
+                    this.marker.setLatLng(newPos);
+                } else {
+                    this.marker = L.marker(newPos, {
+                        draggable: true
+                    }).addTo(this.map);
+                    this.marker.on("dragend", this.updateLatLngFromMarker.bind(this));
+                }
+
+                this.map.setView(newPos, 15);
+            },
+
+            async reverseGeocode(lat, lng) {
+                try {
+                    const url =
+                        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`;
+                    const res = await fetch(url);
+                    const json = await res.json();
+
+                    this.form.g_address = json.display_name || "";
+                } catch (e) {
+                    console.error("Reverse geocode failed:", e);
+                }
+            }
 
         }));
     });

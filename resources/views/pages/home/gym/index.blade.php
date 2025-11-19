@@ -71,15 +71,25 @@
                 <div class="text-danger mt-1" x-text="errors.city_id"></div>
             </div>
 
+            <div class="col-12">
+                <div class="d-flex justify-content-between">
+                    <label class="form-label fw-bold">Pin Location</label>
+                    <button type ="button" class="btn btn-sm btn-primary mb-2" @click="useCurrentLocation">
+                        Use Current Location
+                    </button>
+                </div>
+                <div id="map" style="height: 300px; width: 100%; border-radius: 8px;"></div>
+            </div>
+
             <div class="col-6">
                 <label class="form-label">Latitude</label>
-                <input type="text" class="form-control" x-model="form.g_latitude">
+                <input type="text" class="form-control" x-model="form.g_latitude" @input="updateMarkerByInput()">
                 <div class="text-danger" x-text="errors.g_latitude"></div>
             </div>
 
             <div class="col-6">
                 <label class="form-label"><Label></Label>Longitude</label>
-                <input type="text" class="form-control" x-model="form.g_longitude">
+                <input type="text" class="form-control" x-model="form.g_longitude" @input="updateMarkerByInput()">
                 <div class="text-danger" x-text="errors.g_longitude"></div>
             </div>
 
@@ -92,7 +102,8 @@
             <div class="col-12">
                 <label class="form-label">Photo</label>
 
-                <input class="form-control" type="file" x-ref="photoInput" accept="image/*" @change="handlePhotoChange">
+                <input class="form-control" type="file" x-ref="photoInput" accept="image/*"
+                    @change="handlePhotoChange">
 
                 <div class="text-danger" x-text="errors.g_photo"></div>
 
