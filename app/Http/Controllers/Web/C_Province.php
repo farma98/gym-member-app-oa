@@ -16,6 +16,7 @@ class C_Province
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_Province = new M_Province();
 	}
 
 	/**
@@ -23,6 +24,8 @@ class C_Province
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_province', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Province Data Location';
@@ -72,23 +75,16 @@ class C_Province
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_province', 'a_update');
+
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'p_name' => 'required|unique:tbl_provincies,p_name|regex:/^[\w\s.,\-()]+$/u',
-			], [
-				'p_name.required' => 'Name Must Be Filled.',
-				'p_name.unique' => 'Name Cannot Be The Same.',
-				'p_name.regex' => 'Name Contains Invalid Characters.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			M_Province::create([
 				'p_name' => $request->p_name,
@@ -125,6 +121,8 @@ class C_Province
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('md_province', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -156,6 +154,8 @@ class C_Province
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('md_province', 'a_update');
+
 		$data = M_Province::find($id);
 
 		if (!$data) {
@@ -165,26 +165,17 @@ class C_Province
 			]);
 		}
 
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
 
-			$validator = Validator::make($request->all(), [
-				'p_name' => 'required|regex:/^[\w\s.,\-()]+$/u|unique:tbl_provincies,p_name,' . $data->id,
-			], [
-				'p_name.required' => 'Must Be Filled.',
-				'p_name.unique' => 'Cannot Be The Same.',
-				'p_name.regex' => 'Contains Invalid Characters.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
 			$data->update([
-				'p_name'       => $request->name,
+				'p_name'     => $request->p_name,
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
@@ -209,6 +200,8 @@ class C_Province
 	 */
 	public function destroy($id)
 	{
+		checkAccess('md_province', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -244,25 +237,14 @@ class C_Province
 		}
 	}
 
-	public function select(Request $request)
+	public function selectAll(Request $request)
 	{
-		$term = $request->input('term', $request->input('name', ''));
-
-		$results = M_Province::where('p_name', 'LIKE', '%' . $term . '%')
-			->select('id', 'p_name as text') // ✅ ubah key jadi 'text'
-			->orderBy('p_name')
-			->limit(20)
-			->get();
-
-		return response()->json(['results' => $results]);
+		return response()->json(['results' => $this->M_Province->selectAll($request->term)]);
 	}
 
 	public function selectByProvinceById($province_id)
 	{
-		$data = DB::table('tbl_cities')
-			->where('tbl_cities.province_id', $province_id)
-			->select('tbl_cities.id', 'tbl_cities.c_name')
-			->get();
+		$data = $this->M_Province->selectByProvinceById($province_id);
 
 		return response()->json([
 			'results' => $data->map(function ($city) {
@@ -271,6 +253,19 @@ class C_Province
 					'text' => $city->c_name,
 				];
 			})
+		]);
+	}
+
+	private function validationData(Request $request, $id = null)
+	{
+		$unique = $id ? ",$id" : '';
+
+		return  Validator::make($request->all(), [
+			'p_name' => "required|regex:/^[\w\s.,\-()]+$/u|unique:tbl_provincies,p_name$unique",
+		], [
+			'p_name.required' => 'Name Must Be Filled.',
+			'p_name.unique' => 'Name Cannot Be The Same.',
+			'p_name.regex' => 'Name Contains Invalid Characters.',
 		]);
 	}
 }

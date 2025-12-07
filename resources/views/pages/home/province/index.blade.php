@@ -20,7 +20,7 @@
         <!-- Modal -->
         <x-modal>
             <div class="col-12">
-                <label class="form-label">Name</label>
+                <label class="form-label fw-bold">Name</label>
                 <input type="text" class="form-control" placeholder="Province" x-model="form.p_name">
                 <div class="text-danger" x-text="errors.p_name"></div>
             </div>

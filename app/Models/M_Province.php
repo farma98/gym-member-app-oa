@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class M_Province extends Model
 {
@@ -44,5 +45,22 @@ class M_Province extends Model
 	public function cities()
 	{
 		return $this->hasMany(M_City::class, 'province_id');
+	}
+
+	public function selectAll($term)
+	{
+		return M_Province::where('p_name', 'LIKE', '%' . $term . '%')
+			->select('id', 'p_name as text')
+			->orderBy('p_name')
+			->limit(20)
+			->get();
+	}
+
+	public function selectByProvinceById($province_id)
+	{
+		return DB::table('tbl_cities')
+			->where('tbl_cities.province_id', $province_id)
+			->select('tbl_cities.id', 'tbl_cities.c_name')
+			->get();
 	}
 }
