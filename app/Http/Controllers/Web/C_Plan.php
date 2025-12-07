@@ -19,6 +19,7 @@ class C_Plan
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_Plan = new M_Plan();
 	}
 
 	/**
@@ -26,6 +27,8 @@ class C_Plan
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_package_plan', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Plan Data Package';
@@ -132,29 +135,16 @@ class C_Plan
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_package_plan', 'a_create');
+
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'pl_name' => 'required|unique:tbl_plans,pl_name',
-				'pl_type' => 'required',
-				'pl_description' => 'required',
-				'pl_price' => 'required',
-				'pl_is_active' => 'required',
-			], [
-				'pl_name.required' => 'Must Be Filled.',
-				'pl_name.unique' => 'Plan Name Cannot Be Same.',
-				'pl_type.required' => 'Must Be Filled.',
-				'pl_description.required' => 'Must Be Filled.',
-				'pl_is_active.required' => 'Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			M_Plan::create([
 				'pl_name' => $request->pl_name,
@@ -190,6 +180,8 @@ class C_Plan
 	 */
 	public function show($idEncrypted)
 	{
+		checkAccess('md_package_plan', 'a_read');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -220,6 +212,8 @@ class C_Plan
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('md_package_plan', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -251,6 +245,8 @@ class C_Plan
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('md_package_plan', 'a_update');
+
 		$data = M_Plan::find($id);
 
 		if (!$data) {
@@ -260,22 +256,14 @@ class C_Plan
 			]);
 		}
 
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'pl_name' => 'required|unique:tbl_plans,pl_name,' . $data->id,
-				'pl_type' => 'required',
-				'pl_description' => 'required',
-				'pl_price' => 'required',
-				'pl_is_active' => 'required',
-			], [
-				'pl_name.required' => 'Must Be Filled.',
-				'pl_name.unique' => 'Plan Name Cannot Be Same.',
-				'pl_type.required' => 'Must Be Filled.',
-				'pl_description.required' => 'Must Be Filled.',
-				'pl_is_active.required' => 'Must Be Filled.',
-			]);
 
 			if ($validator->fails()) {
 				return response()->json([
@@ -317,6 +305,8 @@ class C_Plan
 	 */
 	public function destroy($id)
 	{
+		checkAccess('md_package_plan', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -352,17 +342,27 @@ class C_Plan
 		}
 	}
 
-	public function select(Request $request)
+	public function selectAll(Request $request)
 	{
-		$term = $request->input('term', $request->input('name', ''));
+		return response()->json(['results' => $this->M_Plan->selectAll($request->term)]);
+	}
 
-		$results = M_Plan::where('pl_name', 'LIKE', '%' . $term . '%')
-			->select('id', 'pl_name as text', 'pl_type as type') // ✅ ubah key jadi 'text'
-			->orderBy('pl_name')
-			->where('pl_is_active', 1)
-			->limit(20)
-			->get();
+	private function validationData(Request $request, $id = null)
+	{
+		$unique = $id ? ",$id" : '';
 
-		return response()->json(['results' => $results]);
+		return Validator::make($request->all(), [
+			'pl_name' => "required|unique:tbl_plans,pl_name$unique",
+			'pl_type' => 'required',
+			'pl_description' => 'required',
+			'pl_price' => 'required',
+			'pl_is_active' => 'required',
+		], [
+			'pl_name.required' => 'Must Be Filled.',
+			'pl_name.unique' => 'Plan Name Cannot Be Same.',
+			'pl_type.required' => 'Must Be Filled.',
+			'pl_description.required' => 'Must Be Filled.',
+			'pl_is_active.required' => 'Must Be Filled.',
+		]);
 	}
 }

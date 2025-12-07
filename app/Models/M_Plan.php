@@ -65,10 +65,20 @@ class M_Plan extends Model
 	}
 
 	/**
-	 * Relasi ke ProfitSharing
+	 * Relasi ke ProfitGym
 	 */
-	public function profitSharings()
+	public function profitGym()
 	{
-		return $this->hasMany(M_ProfitSharing::class, 'plan_id');
+		return $this->hasMany(M_ProfitGym::class, 'plan_id');
+	}
+
+	public function selectAll($term)
+	{
+		return M_Plan::where('pl_name', 'LIKE', '%' . $term . '%')
+			->select('id', 'pl_name as text', 'pl_type as type')
+			->orderBy('pl_name')
+			->where('pl_is_active', 1)
+			->limit(20)
+			->get();
 	}
 }
