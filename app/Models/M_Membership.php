@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class M_Membership extends Model
 {
@@ -24,8 +25,11 @@ class M_Membership extends Model
 		'm_token',
 		'm_start_date',
 		'm_end_date',
+		'm_name',
+		'm_type',
 		'm_remaining_credit',
 		'm_remaining_duration',
+		'm_valid_day',
 		'm_status',
 		'created_by',
 		'updated_by',
@@ -77,5 +81,42 @@ class M_Membership extends Model
 	public function payments()
 	{
 		return $this->hasMany(M_MembershipPayment::class, 'membership_id');
+	}
+
+	public function getAllData()
+	{
+		return DB::table('tbl_memberships as m')
+			->select('m.id', 'm.m_start_date', 'm.m_end_date', 'm.m_remaining_credit', 'm.m_remaining_duration', 'm_status', 'u.name', 'm.m_name', 'm.m_type', 'mp.mp_payment_date')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
+			->leftJoin('tbl_membership_payments as mp', 'm.id', '=', 'mp.membership_id')
+			->orderBy('m.created_at', 'desc')->get();
+	}
+
+	public function getDetailDataById($id)
+	{
+		return DB::table('tbl_memberships as m')
+			->select('m.id', 'm.user_id', 'mp.payment_method_id', 'm.m_start_date', 'm.m_end_date', 'm.m_remaining_credit', 'm_status', 'u.name', 'm.m_name', 'm.m_type', 'm.m_remaining_credit', 'm.m_remaining_duration', 'm.m_valid_day', 'pl.pl_price', 'pm.pm_name', 'm.plan_id', 'u.photo', 'u.username', 'u.email', 'u.phone', 'p.p_name', 'c.c_name', 'u.gender', 'u.address', 'u.birth_date')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
+			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
+			->leftJoin('tbl_plans as pl', 'm.plan_id', '=', 'pl.id')
+			->leftJoin('tbl_membership_payments as mp', 'm.id', '=', 'mp.membership_id')
+			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
+			->where('m.id', $id)
+			->first();
+	}
+
+	public function selectAll($term)
+	{
+		return DB::table('tbl_memberships')
+			->leftJoin('tbl_users', 'tbl_memberships.user_id', '=', 'tbl_users.id')
+			->leftJoin('tbl_plans', 'tbl_memberships.plan_id', '=', 'tbl_plans.id')
+			->select('tbl_users.id', 'tbl_users.name as text', 'tbl_plans.pl_name', 'tbl_plans.pl_type as type')
+			->where('name', 'LIKE', '%' . $term . '%')
+			->where('m_status', 'completed')
+			->orderBy('name')
+			->limit(20)
+			->get();
 	}
 }

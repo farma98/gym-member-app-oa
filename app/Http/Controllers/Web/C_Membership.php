@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Web;
 
 use App\Models\M_Membership;
 use App\Models\M_MembershipPayment;
+use App\Models\M_PaymentMethod;
 use App\Models\M_Plan;
 use Carbon\Carbon;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\DataTables;
 
@@ -19,6 +19,7 @@ class C_Membership
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_Membership = new M_Membership();
 	}
 
 	/**
@@ -26,6 +27,8 @@ class C_Membership
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('gym_membership', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Membership Data';
@@ -45,16 +48,11 @@ class C_Membership
 			$length = $pagination['length'];
 			$page = $pagination['page'];
 
-			$data = DB::table('tbl_memberships as m')
-				->select('m.id', 'm.m_start_date', 'm.m_end_date', 'm.m_remaining_credit', 'm.m_remaining_duration', 'm_status', 'u.name', 'p.pl_name', 'p.pl_type', 'mp.mp_payment_date')
-				->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-				->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-				->leftJoin('tbl_membership_payments as mp', 'm.id', '=', 'mp.membership_id')
-				->orderBy('m.created_at', 'desc')->get();
+			$data = $this->M_Membership->getAllData();
 			return DataTables::of($data)
 				->addIndexColumn()
-				->addColumn('pl_name', function ($row) {
-					return $row->pl_name . ' (' . $row->pl_type . ')';
+				->addColumn('m_name', function ($row) {
+					return $row->m_name . ' (' . $row->m_type . ')';
 				})
 				->addColumn('m_start_date', function ($row) {
 					return $row->m_start_date ? Carbon::parse($row->m_start_date)->translatedFormat('d F Y') : '-';
@@ -66,22 +64,22 @@ class C_Membership
 					return $row->m_remaining_credit == 0 ? '-' : $row->m_remaining_credit . ' Point';
 				})
 				->addColumn('m_remaining_duration', function ($row) {
-					return $row->m_remaining_duration == 0 ? '-' : $row->m_remaining_duration . ' Month';
+					return $row->m_remaining_duration == 0 ? '-' : $row->m_remaining_duration . ' Day';
 				})
 				->addColumn('m_status', function ($row) {
 					switch ($row->m_status) {
 						case 'pending':
-							return '<span class="badge bg-label-warning">PENDING</span>';
+							return '<span class="badge bg-label-warning">WAITING</span>';
 							break;
 						case 'completed':
-							return '<span class="badge bg-label-success">COMPLETE</span>';
+							return '<span class="badge bg-label-success">ACTIVE</span>';
 							break;
 						case 'failed':
-							return '<span class="badge bg-label-danger">FAILED</span>';
+							return '<span class="badge bg-label-danger">NON-ACTIVE</span>';
 							break;
 
 						default:
-							return '<span class="badge bg-label-warning">PENDING</span>';
+							return '<span class="badge bg-label-warning">WAITING</span>';
 							break;
 					}
 				})
@@ -105,6 +103,14 @@ class C_Membership
 						$dropdown .= '<li>
 									<a href="javascript:void(0)" class="dropdown-item btn-edit" data-id="' . $encryptedId . '">
 										<i class="fas fa-pencil-alt text-warning me-2"></i> Edit
+									</a>
+								</li>';
+					}
+
+					if ($row->m_status == 'completed' || $row->m_status == 'failed') {
+						$dropdown .= '<li>
+									<a href="javascript:void(0)" class="dropdown-item btn-status" data-id="' . $encryptedId . '">
+										<i class="fas fa-check text-dark me-2"></i> Status
 									</a>
 								</li>';
 					}
@@ -140,7 +146,9 @@ class C_Membership
 	 */
 	public function store(Request $request)
 	{
-		// ✅ Cek apakah data sudah ada by status pending
+		checkAccess('gym_membership', 'a_create');
+
+		// ✅ Check Data Exist by status pending
 		$existsPending = M_Membership::where('user_id', $request->user_id)
 			->where('m_status', 'pending')
 			->exists();
@@ -152,7 +160,7 @@ class C_Membership
 			]);
 		}
 
-		// ✅ Cek apakah data sudah ada by status completed
+		// ✅ Check Data Exist by status completed
 		$existsCompleted = M_Membership::where('user_id', $request->user_id)
 			->where('m_status', 'completed')
 			->where('m_end_date', '>=', Carbon::now()->format('Y-m-d'))
@@ -165,33 +173,26 @@ class C_Membership
 			]);
 		}
 
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
 
-			$validator = Validator::make($request->all(), [
-				'user_id'	=> 'required',
-				'plan_id'	=> 'required',
-				'payment_method_id'	=> 'required',
-			], [
-				'user_id.required' => 'User Must Be Filled.',
-				'plan_id.required' => 'Plan Must Be Filled.',
-				'payment_method_id.required' => 'Payment Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
 			$plan = M_Plan::find($request->plan_id);
+			$paymentMethod = M_PaymentMethod::find($request->payment_method_id);
 
 			$data = M_Membership::create([
 				'user_id' => $request->user_id,
 				'plan_id' => $request->plan_id,
+				'm_name' => $request->pl_name,
+				'm_type' => $request->pl_type,
 				'm_remaining_credit' => $plan->pl_type === 'credit' ? $plan->pl_credit_amount : 0,
-				'm_remaining_duration' => $plan->pl_type === 'duration' ? $plan->pl_duration_month : 0,
+				'm_remaining_duration' => $plan->pl_type === 'duration' ? $plan->pl_duration_month * 30 : 0,
+				'm_valid_day' => $plan->pl_valid_day,
 				'm_status' => 'pending',
 				'created_by' => $request->user()->id,
 				'created_at' => Carbon::now(),
@@ -203,6 +204,7 @@ class C_Membership
 				'payment_method_id' => $request->payment_method_id,
 				'mp_amount' => $plan->pl_price,
 				'mp_status' => 'pending',
+				'mp_name' => $paymentMethod->pm_name,
 				'created_by' => $request->user()->id,
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
@@ -228,6 +230,8 @@ class C_Membership
 	 */
 	public function show($idEncrypted)
 	{
+		checkAccess('gym_membership', 'a_read');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -237,16 +241,7 @@ class C_Membership
 			]);
 		}
 
-		$data = DB::table('tbl_memberships as m')
-			->select('m.id', 'm.user_id', 'mp.payment_method_id', 'm.m_start_date', 'm.m_end_date', 'm.m_remaining_credit', 'm_status', 'u.name', 'pl.pl_name', 'pl.pl_type', 'pl.pl_credit_amount', 'pl.pl_duration_month', 'pl.pl_valid_day', 'pl.pl_price', 'pm.pm_name', 'm.plan_id', 'u.photo', 'u.username', 'u.email', 'u.phone', 'p.p_name', 'c.c_name', 'u.gender', 'u.address', 'u.birth_date')
-			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
-			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
-			->leftJoin('tbl_plans as pl', 'm.plan_id', '=', 'pl.id')
-			->leftJoin('tbl_membership_payments as mp', 'm.id', '=', 'mp.membership_id')
-			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
-			->where('m.id', $id)
-			->first();
+		$data = $this->M_Membership->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -267,6 +262,8 @@ class C_Membership
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('gym_membership', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -276,14 +273,7 @@ class C_Membership
 			]);
 		}
 
-		$data = DB::table('tbl_memberships as m')
-			->select('m.id', 'm.user_id', 'mp.payment_method_id', 'm.m_start_date', 'm.m_end_date', 'm.m_remaining_credit', 'm_status', 'u.name', 'p.pl_name', 'pm.pm_name', 'm.plan_id')
-			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-			->leftJoin('tbl_membership_payments as mp', 'm.id', '=', 'mp.membership_id')
-			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
-			->where('m.id', $id)
-			->first();
+		$data = $this->M_Membership->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -305,6 +295,8 @@ class C_Membership
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('gym_membership', 'a_update');
+
 		$data = M_Membership::find($id);
 
 		if (!$data) {
@@ -314,32 +306,26 @@ class C_Membership
 			]);
 		}
 
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
 
-			$validator = Validator::make($request->all(), [
-				'user_id'	=> 'required',
-				'plan_id'	=> 'required',
-				'payment_method_id'	=> 'required',
-			], [
-				'user_id.required' => 'User Must Be Filled.',
-				'plan_id.required' => 'Plan Must Be Filled.',
-				'payment_method_id.required' => 'Payment Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
 			$plan = M_Plan::find($request->plan_id);
+			$paymentMethod = M_PaymentMethod::find($request->payment_method_id);
 
 			$data->update([
 				'user_id' => $request->user_id,
 				'plan_id' => $request->plan_id,
+				'm_name' => $plan->pl_name,
+				'm_type' => $plan->pl_type,
 				'm_remaining_credit' => $plan->pl_type === 'credit' ? $plan->pl_credit_amount : 0,
+				'm_remaining_duration' => $plan->pl_type === 'duration' ? $plan->pl_duration_month * 30 : 0,
+				'm_valid_day' => $plan->pl_valid_day,
 				'm_status' => 'pending',
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
@@ -352,6 +338,7 @@ class C_Membership
 				'payment_method_id' => $request->payment_method_id,
 				'mp_amount' => $plan->pl_price,
 				'mp_status' => 'pending',
+				'mp_name' => $paymentMethod->pm_name,
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
@@ -371,11 +358,58 @@ class C_Membership
 		}
 	}
 
+	public function status(Request $request, $id)
+	{
+		checkAccess('gym_membership', 'a_update');
+
+		try {
+			$id = Crypt::decrypt($id);
+		} catch (DecryptException $e) {
+			abort(404);
+		}
+
+		$data = M_Membership::find($id);
+
+		if (!$data) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Forbidden, Data not found!',
+			]);
+		}
+
+		try {
+			DB::beginTransaction();
+
+			$data->update([
+				'm_status' => $data->m_status === 'completed'
+					? 'failed'
+					: 'completed',
+				'updated_by' => $request->user()->id,
+				'updated_at' => Carbon::now(),
+			]);
+
+			DB::commit();
+			return response()->json([
+				'status' => true,
+				'message' => 'Successfully Status!'
+			], 200);
+		} catch (\Exception $e) {
+			DB::rollBack();
+			return response()->json([
+				'status' => false,
+				'message' => 'Failed to update data!',
+				'error' => $e->getMessage()
+			]);
+		}
+	}
+
 	/**
 	 * Remove the specified resource from storage.
 	 */
 	public function destroy($id)
 	{
+		checkAccess('gym_membership', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -395,12 +429,10 @@ class C_Membership
 		try {
 			DB::beginTransaction();
 
-			if ($photos->mp_proof_image && Storage::exists('public/' . $photos->mp_proof_image)) {
-				Storage::delete('public/' . $data->mp_proof_image);
-			}
+			// Delete Photo if exists
+			deleteSinglePhoto($data->mp_proof_image);
 
-			DB::table('tbl_membership_payments')->where('membership_id', $id)->delete();
-
+			$photos->delete();
 			$data->delete();
 
 			DB::commit();
@@ -418,20 +450,21 @@ class C_Membership
 		}
 	}
 
-	public function select(Request $request)
+	public function selectAll(Request $request)
 	{
-		$term = $request->input('term', $request->input('name', ''));
+		return response()->json(['results' => $this->M_Membership->selectAll($request->term)]);
+	}
 
-		$results = DB::table('tbl_memberships')
-			->leftJoin('tbl_users', 'tbl_memberships.user_id', '=', 'tbl_users.id')
-			->leftJoin('tbl_plans', 'tbl_memberships.plan_id', '=', 'tbl_plans.id')
-			->select('tbl_users.id', 'tbl_users.name as text', 'tbl_plans.pl_name', 'tbl_plans.pl_type as type')
-			->where('name', 'LIKE', '%' . $term . '%')
-			->where('m_status', 'completed')
-			->orderBy('name')
-			->limit(20)
-			->get();
-
-		return response()->json(['results' => $results]);
+	private function validationData(Request $request)
+	{
+		return Validator::make($request->all(), [
+			'user_id'	=> 'required',
+			'plan_id'	=> 'required',
+			'payment_method_id'	=> 'required',
+		], [
+			'user_id.required' => 'User Must Be Filled.',
+			'plan_id.required' => 'Plan Must Be Filled.',
+			'payment_method_id.required' => 'Payment Must Be Filled.',
+		]);
 	}
 }
