@@ -12,14 +12,13 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
 
 class C_User
 {
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_User = new M_User();
 	}
 
 	/**
@@ -27,6 +26,8 @@ class C_User
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_management_user', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'User Data Management';
@@ -47,16 +48,13 @@ class C_User
 			$length = $pagination['length'];
 			$page = $pagination['page'];
 
-			$data = DB::table('tbl_users as u')
-				->select('u.id', 'u.name', 'u.username', 'u.email', 'u.phone', 'u.status', 'r.r_name', 'u.photo')
-				->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
-				->where('u.id', '!=', 1)
-				->orderBy('u.created_at', 'desc')->get();
+			$data = $this->M_User->getAllData();
+
 			return DataTables::of($data)
 				->addIndexColumn()
 				->addColumn('photo', function ($row) {
-					if ($row->photo && file_exists(public_path($row->photo))) {
-						$photoUrl = asset($row->photo);
+					if ($row->photo && Storage::disk('public')->exists($row->photo)) {
+						$photoUrl = asset('storage/' . $row->photo);
 						return '<img src="' . $photoUrl . '" alt="User Photo" width="45" height="45" class="rounded-circle border" />';
 					} else {
 						return '<img src="' . asset('assets/img/default-user.png') . '" alt="No Photo" width="45" height="45" class="rounded-circle border" />';
@@ -127,87 +125,20 @@ class C_User
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_management_user', 'a_create');
+
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
 
-			$validator = Validator::make($request->all(), [
-				'name' => 'required',
-				'username' => 'required|unique:tbl_users,username',
-				'email' => 'required|unique:tbl_users,email|email',
-				'phone' => 'required|unique:tbl_users,phone',
-				'birth_date' => 'required',
-				'gender' => 'required',
-				'role_id' => 'required',
-				'password' => [
-					'string',
-					'min:8',
-					'regex:/[a-z]/', // Harus memiliki huruf kecil
-					'regex:/[A-Z]/', // Harus memiliki huruf besar
-					'regex:/[0-9]/', // Harus memiliki angka
-					'regex:/[\W_]/', // Harus memiliki simbol
-				],
-				'province_id' => 'required',
-				'city_id' => 'required',
-				'address' => 'required',
-				'status'  => 'required',
-				'photo'   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-			], [
-				'name.required' => 'Must Be Filled.',
-				'username.required' => 'Must Be Filled.',
-				'username.unique' => 'Cannot Be The Same.',
-				'email.required' => 'Must Be Filled.',
-				'email.unique' => 'Cannot Be The Same.',
-				'email.email' => 'Invalid Format.',
-				'phone.required' => 'Must Be Filled.',
-				'phone.unique' => 'Cannot Be The Same.',
-				'birth_date.required' => 'Must Be Filled.',
-				'gender.required' => 'Must Be Filled.',
-				'role_id.required' => 'Must Be Filled.',
-				'password.required' => 'Must Be Filled.',
-				'password.string' => 'Invalid Format.',
-				'password.min' => 'Minimum 8 Characters.',
-				'password.regex' => 'Passwords must contain lowercase letters, uppercase letters, numbers, and symbols.',
-				'province_id.required' => 'Must Be Filled.',
-				'city_id.required' => 'Must Be Filled.',
-				'address.required' => 'Must Be Filled.',
-				'status.required' => 'Must Be Filled.',
-				'photo.image' => 'Invalid Format.',
-				'photo.mimes' => 'Invalid Format.',
-				'photo.max' => 'Maximum 2MB.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
-			$photoPath = null;
-			if ($request->hasFile('photo')) {
-				$file = $request->file('photo');
-				$filename = 'user_' . time() . '.jpg';
-				$path = public_path('uploads/user/' . $filename);
-
-				if (!file_exists(public_path('uploads/user'))) {
-					mkdir(public_path('uploads/user'), 0755, true);
-				}
-
-				// Inisialisasi ImageManager (gunakan GD driver)
-				$manager = new ImageManager(
-					driver: new Driver()
-				);
-
-				// Kompres dan resize gambar
-				$image = $manager->read($file->getRealPath())
-					->resize(800, null, function ($constraint) {
-						$constraint->aspectRatio();
-					})
-					->toJpeg(75)
-					->save($path);
-
-				$photoPath = 'uploads/user/' . $filename;
-			}
+			$photoPath = $request->hasFile('photo')
+				? uploadSinglePhoto($request->photo, null, 'uploads/user', 'user_' . time() . '.jpg')
+				: null;
 
 			M_User::create([
 				'name' => $request->name,
@@ -248,6 +179,8 @@ class C_User
 	 */
 	public function show($idEncrypted)
 	{
+		checkAccess('md_management_user', 'a_read');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -257,13 +190,7 @@ class C_User
 			]);
 		}
 
-		$data = DB::table('tbl_users as u')
-			->select('u.id', 'u.name', 'u.username', 'u.email', 'u.phone', 'u.status', 'r.r_name', 'p.p_name', 'c.c_name', 'u.birth_date', 'u.gender', 'u.address', 'u.province_id', 'u.city_id', 'u.role_id', 'u.photo')
-			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
-			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
-			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
-			->where('u.id', $id)
-			->first();
+		$data = $this->M_User->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -284,6 +211,8 @@ class C_User
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('md_management_user', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -293,13 +222,7 @@ class C_User
 			]);
 		}
 
-		$data = DB::table('tbl_users as u')
-			->select('u.id', 'u.name', 'u.username', 'u.email', 'u.phone', 'u.status', 'r.r_name', 'p.p_name', 'c.c_name', 'u.birth_date', 'u.gender', 'u.address', 'u.province_id', 'u.city_id', 'u.role_id')
-			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
-			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
-			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
-			->where('u.id', $id)
-			->first();
+		$data = $this->M_User->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -321,6 +244,8 @@ class C_User
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('md_management_user', 'a_update');
+
 		$data = M_User::find($id);
 
 		if (!$data) {
@@ -330,78 +255,17 @@ class C_User
 			]);
 		}
 
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
 
-			$validator = Validator::make($request->all(), [
-				'name' => 'required',
-				'username' => 'required|unique:tbl_users,username,' . $data->id,
-				'email'    => 'required|email|unique:tbl_users,email,' . $data->id,
-				'phone'    => 'required|unique:tbl_users,phone,' . $data->id,
-				'birth_date' => 'required',
-				'gender' => 'required',
-				'role_id' => 'required',
-				'province_id' => 'required',
-				'city_id' => 'required',
-				'address' => 'required',
-				'status' => 'required',
-				'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', // ✅ validasi foto
-			], [
-				'name.required' => 'Must Be Filled.',
-				'username.required' => 'Must Be Filled.',
-				'username.unique' => 'Cannot Be The Same.',
-				'email.required' => 'Must Be Filled.',
-				'email.unique' => 'Cannot Be The Same.',
-				'email.email' => 'Invalid Format.',
-				'phone.required' => 'Must Be Filled.',
-				'phone.unique' => 'Cannot Be The Same.',
-				'birth_date.required' => 'Must Be Filled.',
-				'gender.required' => 'Must Be Filled.',
-				'role_id.required' => 'Must Be Filled.',
-				'province_id.required' => 'Must Be Filled.',
-				'city_id.required' => 'Must Be Filled.',
-				'address.required' => 'Must Be Filled.',
-				'status.required' => 'Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
-			// 🖼️ Handle Foto Baru
-			$photoPath = $data->photo; // default tetap pakai foto lama
 			if ($request->hasFile('photo')) {
-
-				// Hapus foto lama jika ada
-				if ($data->photo && file_exists(public_path($data->photo))) {
-					@unlink(public_path($data->photo));
-				}
-
-				$file = $request->file('photo');
-				$filename = 'user_' . time() . '.jpg';
-				$path = public_path('uploads/user/' . $filename);
-
-				if (!file_exists(public_path('uploads/user'))) {
-					mkdir(public_path('uploads/user'), 0755, true);
-				}
-
-				// Inisialisasi ImageManager (gunakan GD driver)
-				$manager = new ImageManager(
-					driver: new Driver()
-				);
-
-				// Kompres dan resize gambar
-				$image = $manager->read($file->getRealPath())
-					->resize(800, null, function ($constraint) {
-						$constraint->aspectRatio();
-					})
-					->toJpeg(75)
-					->save($path);
-
-				$photoPath = 'uploads/user/' . $filename;
+				$photoPath =  uploadSinglePhoto($request->photo, $data->photo, 'uploads/user', 'user_' . time() . '.jpg');
 			}
 
 			// 📝 Update Data User
@@ -447,6 +311,8 @@ class C_User
 	 */
 	public function destroy($id)
 	{
+		checkAccess('md_management_user', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -465,12 +331,10 @@ class C_User
 		try {
 			DB::beginTransaction();
 
-			// Hapus file foto dan row dari tabel
-			if ($data->photo && Storage::exists('public/' . $data->photo)) {
-				Storage::delete('public/' . $data->photo);
-			}
+			// Delete Photo if exists
+			deleteSinglePhoto($data->photo);
+			$data->delete();
 
-			// Hapus data review
 			DB::table('tbl_users')->where('id', $id)->delete();
 
 			DB::commit();
@@ -488,34 +352,41 @@ class C_User
 		}
 	}
 
-	public function select(Request $request)
+	public function selectAll(Request $request)
 	{
-		$term = $request->input('term', $request->input('name', ''));
-
-		$results = M_User::where('name', 'LIKE', '%' . $term . '%')
-			->select('id', 'name as text') // ✅ ubah key jadi 'text'
-			->orderBy('name')
-			->where('role_id', '!=', 1)
-			->where('status', 1)
-			->limit(20)
-			->get();
-
-		return response()->json(['results' => $results]);
+		return response()->json(['results' => $this->M_User->selectAll($request->term)]);
 	}
 
 	public function selectCustomer(Request $request)
 	{
-		$term = $request->input('term', $request->input('name', ''));
+		return response()->json(['results' => $this->M_User->selectCustomer($request->term)]);
+	}
 
-		$results = M_User::where('name', 'LIKE', '%' . $term . '%')
-			->leftJoin('tbl_roles', 'tbl_users.role_id', '=', 'tbl_roles.id')
-			->select('tbl_users.id', 'tbl_users.name as text') // ✅ ubah key jadi 'text'
-			->orderBy('name')
-			->where('status', 1)
-			->where('r_level', 4)
-			->limit(20)
-			->get();
+	private function validationData(Request $request, $id = null)
+	{
+		$unique = $id ? ",$id" : '';
 
-		return response()->json(['results' => $results]);
+		return Validator::make($request->all(), [
+			'name' => 'required',
+			'username' => "required|unique:tbl_users,username$unique",
+			'email' => "required|email|unique:tbl_users,email$unique",
+			'phone' => "required|unique:tbl_users,phone$unique",
+			'birth_date' => 'required',
+			'gender' => 'required',
+			'role_id' => 'required',
+			'province_id' => 'required',
+			'city_id' => 'required',
+			'address' => 'required',
+			'status' => 'required',
+			'password' => $id ? 'nullable' : [
+				'required',
+				'min:8',
+				'regex:/[a-z]/',
+				'regex:/[A-Z]/',
+				'regex:/[0-9]/',
+				'regex:/[\W_]/',
+			],
+			'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+		]);
 	}
 }

@@ -26,37 +26,37 @@
         <!-- Modal -->
         <x-modal @show.bs.modal="resetForm()">
             <div class="col-6">
-                <label class="form-label">Name</label>
+                <label class="form-label fw-bold">Name</label>
                 <input type="text" class="form-control" placeholder="Applicator" x-model="form.name">
                 <div class="text-danger" x-text="errors.name"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Username</label>
+                <label class="form-label fw-bold">Username</label>
                 <input type="text" class="form-control" placeholder="App" x-model="form.username">
                 <div class="text-danger" x-text="errors.username"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Email</label>
+                <label class="form-label fw-bold">Email</label>
                 <input type="email" class="form-control" placeholder="app@gmail.com" x-model="form.email">
                 <div class="text-danger" x-text="errors.email"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Phone</label>
+                <label class="form-label fw-bold">Phone</label>
                 <input type="text" class="form-control" placeholder="085731147130" x-model="form.phone">
                 <div class="text-danger" x-text="errors.phone"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Birth Date</label>
+                <label class="form-label fw-bold">Birth Date</label>
                 <input type="date" class="form-control" x-model="form.birth_date">
                 <div class="text-danger" x-text="errors.birth_date"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Gender</label>
+                <label class="form-label fw-bold">Gender</label>
                 <select class="form-select" x-model="form.gender">
                     <option selected="">Choose</option>
                     <option value="male">MALE</option>
@@ -73,7 +73,7 @@
 
             <div class="col-6">
                 <div class="form-password-toggle">
-                    <label class="form-label" for="basic-default-password32">Password</label>
+                    <label class="form-label fw-bold" for="basic-default-password32">Password</label>
                     <div class="input-group input-group-merge">
                         <input type="password" class="form-control" x-model="form.password" placeholder="············"
                             aria-describedby="basic-default-password" @focus="showPasswordRules = true"
@@ -114,13 +114,13 @@
             </div>
 
             <div class="col-12">
-                <label class="form-label">Address</label>
+                <label class="form-label fw-bold">Address</label>
                 <textarea class="form-control" x-model="form.address" rows="3"></textarea>
                 <div class="text-danger" x-text="errors.address"></div>
             </div>
 
             <div class="col-12">
-                <label class="form-label">Photo</label>
+                <label class="form-label fw-bold">Photo</label>
 
                 <input class="form-control" type="file" x-ref="photoInput" accept="image/*"
                     @change="handlePhotoChange">
@@ -145,7 +145,7 @@
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" id="flexSwitchCheckChecked" x-model="form.status"
                         :checked="form.status == 1" @change="form.status = $event.target.checked ? 1 : 0">
-                    <label class="form-check-label" for="flexSwitchCheckChecked">Status</label>
+                    <label class="form-check-label fw-bold" for="flexSwitchCheckChecked">Status</label>
                 </div>
             </div>
         </x-modal>
