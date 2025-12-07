@@ -4,13 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
-class M_ProfitSharing extends Model
+class M_ProfitGym extends Model
 {
 	use HasFactory;
 
 	// Nama tabel jika tidak mengikuti konvensi Laravel
-	protected $table = 'tbl_profit_sharings';
+	protected $table = 'tbl_profit_gyms';
 
 	// Primary key (default 'id')
 	protected $primaryKey = 'id';
@@ -25,6 +26,7 @@ class M_ProfitSharing extends Model
 		'ps_status',
 		'ps_daily_limit',
 		'ps_weekly_limit',
+		'ps_credit_limit',
 		// 'ps_start_date',
 		// 'ps_end_date',
 		'created_by',
@@ -66,10 +68,31 @@ class M_ProfitSharing extends Model
 	}
 
 	/**
-	 * Relasi ke transaksi profit yang menggunakan profit sharing ini
+	 * Relasi ke transaksi profit yang menggunakan profit gym ini
 	 */
 	public function transactionProfits()
 	{
-		return $this->hasMany(M_ProfitSharing::class, 'profit_sharing_id');
+		return $this->hasMany(M_ProfitGym::class, 'profit_gym_id');
+	}
+
+	public function getAllData()
+	{
+		return DB::table('tbl_profit_gyms as ps')
+			->leftJoin('tbl_plan_gyms as pg', 'ps.plan_gym_id', '=', 'pg.id')
+			->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
+			->leftJoin('tbl_plans as p', 'pg.plan_id', '=', 'p.id')
+			->select('ps.*', 'g.g_name', 'p.pl_name', 'p.pl_type', 'pg.pg_is_active')
+			->orderBy('pg.created_at', 'desc')
+			->get();
+	}
+
+	public function getDetailDataById($id)
+	{
+		return DB::table('tbl_profit_gyms as ps')
+			->leftJoin('tbl_plan_gyms as pg', 'ps.plan_gym_id', '=', 'pg.id')
+			->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
+			->leftJoin('tbl_plans as pl', 'pg.plan_id', '=', 'pl.id')
+			->select('ps.*', 'g.g_name', 'pl.pl_name', 'pl.pl_type')
+			->where('ps.plan_gym_id', $id)->first();
 	}
 }

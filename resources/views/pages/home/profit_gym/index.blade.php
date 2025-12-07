@@ -19,6 +19,7 @@
                     <th>Gym (%)</th>
                     <th>Daily Limit</th>
                     <th>Weekly Limit</th>
+                    <th>Credit</th>
                     <th>Status</th>
                     <th>Option</th>
                 </tr>
@@ -28,39 +29,45 @@
         <!-- Modal -->
         <x-modal>
             <div class="col-6">
-                <label class="form-label">App Percentage (%)</label>
+                <label class="form-label fw-bold">App Percentage (%)</label>
                 <input type="number" class="form-control" x-model="form.ps_app_percentage">
                 <div class="text-danger" x-text="errors.ps_app_percentage"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">App Flat Fee</label>
+                <label class="form-label fw-bold">App Flat Fee</label>
                 <input type="number" class="form-control" x-model="form.ps_app_flat_fee">
                 <div class="text-danger" x-text="errors.ps_app_flat_fee"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Gym Percentage(%)</label>
+                <label class="form-label fw-bold">Gym Percentage(%)</label>
                 <input type="number" class="form-control" x-model="form.ps_gym_percentage">
                 <div class="text-danger" x-text="errors.ps_gym_percentage"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Gym Flat Fee</label>
+                <label class="form-label fw-bold">Gym Flat Fee</label>
                 <input type="number" class="form-control" x-model="form.ps_gym_flat_fee">
                 <div class="text-danger" x-text="errors.ps_gym_flat_fee"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Daily Limit</label>
+                <label class="form-label fw-bold">Daily Limit</label>
                 <input type="number" class="form-control" x-model="form.ps_daily_limit">
                 <div class="text-danger" x-text="errors.ps_daily_limit"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Weekly Limit</label>
+                <label class="form-label fw-bold">Weekly Limit</label>
                 <input type="number" class="form-control" x-model="form.ps_weekly_limit">
                 <div class="text-danger" x-text="errors.ps_weekly_limit"></div>
+            </div>
+
+            <div class="col-12" x-show="showCreditLimit">
+                <label class="form-label fw-bold">Credit</label>
+                <input type="number" class="form-control" x-model="form.ps_credit_limit">
+                <div class="text-danger" x-text="errors.ps_credit_limit"></div>
             </div>
 
         </x-modal>
