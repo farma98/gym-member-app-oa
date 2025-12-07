@@ -20,6 +20,8 @@ class C_Setting
 	 */
 	public function index()
 	{
+		checkAccess('setting_system', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Menu Data System';
@@ -70,6 +72,8 @@ class C_Setting
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('setting_system', 'a_update');
+
 		$data = M_Setting::find($id);
 
 		if (!$data) {
@@ -79,35 +83,14 @@ class C_Setting
 			]);
 		}
 
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'st_name' => 'required|unique:tbl_settings,st_name,' . $data->id,
-				'st_phone' => 'required|unique:tbl_settings,st_phone,' . $data->id,
-				'st_email' => 'required|email|unique:tbl_settings,st_email,' . $data->id,
-				'st_website' => 'required|unique:tbl_settings,st_website,' . $data->id,
-				'st_address' => 'required',
-				'st_description' => 'required',
-			], [
-				'st_name.required' => 'Must Be Filled.',
-				'st_name.unique' => 'Name Cannot Be Same.',
-				'st_phone.required' => 'Must Be Filled.',
-				'st_phone.unique' => 'Phone Cannot Be Same.',
-				'st_email.required' => 'Must Be Filled.',
-				'st_email.unique' => 'Email Cannot Be Same.',
-				'st_website.required' => 'Must Be Filled.',
-				'st_website.unique' => 'Website Cannot Be Same.',
-				'st_address.required' => 'Must Be Filled.',
-				'st_description.required' => 'Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			$data->update([
 				'st_name' => $request->st_name,
@@ -141,5 +124,24 @@ class C_Setting
 	public function destroy(M_Setting $m_Setting)
 	{
 		//
+	}
+
+	private function validationData(Request $request)
+	{
+		return  Validator::make($request->all(), [
+			'st_name' => 'required',
+			'st_phone' => 'required',
+			'st_email' => 'required|email',
+			'st_website' => 'required',
+			'st_address' => 'required',
+			'st_description' => 'required',
+		], [
+			'st_name.required' => 'Must Be Filled.',
+			'st_phone.required' => 'Must Be Filled.',
+			'st_email.required' => 'Must Be Filled.',
+			'st_website.required' => 'Must Be Filled.',
+			'st_address.required' => 'Must Be Filled.',
+			'st_description.required' => 'Must Be Filled.',
+		]);
 	}
 }

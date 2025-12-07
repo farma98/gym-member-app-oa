@@ -17,6 +17,7 @@ class M_Setting extends Model
 
 	// Mass assignable fields
 	protected $fillable = [
+		'st_name',
 		'st_favicon',
 		'st_phone',
 		'st_email',
