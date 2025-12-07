@@ -16,6 +16,7 @@
                     <th>Plan</th>
                     <th>Rating</th>
                     <th>Review Date</th>
+                    <th>Status</th>
                     <th>Option</th>
                 </tr>
             </x-slot>
@@ -93,7 +94,7 @@
                     <input class="form-check-input" type="checkbox" id="flexSwitchCheckChecked"
                         x-model="form.gr_is_approved" :checked="form.gr_is_approved == 1"
                         @change="form.gr_is_approved = $event.target.checked ? 1 : 0">
-                    <label class="form-check-label" for="flexSwitchCheckChecked">Status</label>
+                    <label class="form-check-label fw-bold" for="flexSwitchCheckChecked">Status</label>
                 </div>
             </div>
 

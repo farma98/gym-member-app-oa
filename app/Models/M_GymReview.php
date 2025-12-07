@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class M_GymReview extends Model
 {
@@ -62,5 +63,29 @@ class M_GymReview extends Model
 	public function updater()
 	{
 		return $this->belongsTo(M_User::class, 'updated_by');
+	}
+
+	public function getAllData()
+	{
+		return DB::table('tbl_gym_reviews as gr')
+			->select('gr.id', 'u.name', 'p.pl_name', 'p.pl_type', 'g.g_name', 'gr.gr_rating', 'gr.gr_is_approved', 'gr.created_at as date_review')
+			->leftJoin('tbl_gyms as g', 'g.id', '=', 'gr.gym_id')
+			->leftJoin('tbl_memberships as m', 'm.id', '=', 'gr.membership_id')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
+			->orderBy('gr.id', 'desc') // recommended
+			->get();
+	}
+
+	public function getDetailDataById($id)
+	{
+		return DB::table('tbl_gym_reviews as gr')
+			->select('gr.id', 'g.id as gym_id', 'u.id as membership_id', 'p.id as plan_id', 'u.name', 'u.address', 'u.phone', 'u.email', 'p.pl_name', 'p.pl_type', 'gr.gr_rating', 'gr.gr_review', 'gr.gr_is_approved', 'gr.created_at', 'g.g_name')
+			->leftJoin('tbl_gyms as g', 'g.id', '=', 'gr.gym_id')
+			->leftJoin('tbl_memberships as m', 'm.id', '=', 'gr.membership_id')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
+			->where('gr.id', $id)
+			->first();
 	}
 }

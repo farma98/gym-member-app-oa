@@ -9,17 +9,15 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
 
 class C_GymReview
 {
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_GymReview = new M_GymReview();
 	}
 
 	/**
@@ -27,6 +25,8 @@ class C_GymReview
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('gym_review', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Gym Review Data';
@@ -45,22 +45,7 @@ class C_GymReview
 			$start = $pagination['start'];
 			$length = $pagination['length'];
 			$page = $pagination['page'];
-			$data = DB::table('tbl_gym_reviews as gr')
-				->select(
-					'gr.id',
-					'u.name',
-					'p.pl_name',
-					'p.pl_type',
-					'g.g_name',
-					'gr.gr_rating',
-					'gr.created_at as date_review'
-				)
-				->leftJoin('tbl_gyms as g', 'g.id', '=', 'gr.gym_id')
-				->leftJoin('tbl_memberships as m', 'm.id', '=', 'gr.membership_id')
-				->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-				->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-				->orderBy('gr.id', 'desc') // recommended
-				->get();
+			$data = $this->M_GymReview->getAllData();
 
 			return DataTables::of($data)
 				->addIndexColumn()
@@ -81,6 +66,9 @@ class C_GymReview
 				})
 				->addColumn('date_review', function ($row) {
 					return Carbon::parse($row->date_review)->format('d M Y H:i');
+				})
+				->addColumn('status', function ($row) {
+					return $row->gr_is_approved == 1 ? '<span class="badge bg-success">Published</span>' : '<span class="badge bg-danger">Unpublished</span>';
 				})
 				->addColumn('action', function ($row) {
 					$encryptedId = Crypt::encrypt($row->id);
@@ -115,7 +103,7 @@ class C_GymReview
 					';
 					return $dropdown;
 				})
-				->rawColumns(['rating', 'action'])
+				->rawColumns(['rating', 'status', 'action'])
 				->make(true);
 		}
 
@@ -135,29 +123,16 @@ class C_GymReview
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('gym_review', 'a_create');
+
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'membership_id'	=> 'required',
-				'gym_id'	=> 'required',
-				'gr_review'	=> 'required',
-				'gr_rating'	=> 'required',
-				'gr_is_approved'	=> 'required',
-			], [
-				'membership_id.required' => 'Must Be Filled.',
-				'gym_id.required' => 'Must Be Filled.',
-				'gr_review.required' => 'Must Be Filled.',
-				'gr_rating.required' => 'Must Be Filled.',
-				'gr_is_approved.required' => 'Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			$review = M_GymReview::create([
 				'membership_id' => $request->membership_id,
@@ -172,41 +147,15 @@ class C_GymReview
 
 			// Upload multiple slide photos
 			if ($request->hasFile('slide_photos')) {
-				// Hapus semua foto lama gym
-				$oldPhotos = M_GymReviewPhoto::where('gym_review_id', $review->id)->get();
-				foreach ($oldPhotos as $old) {
-					if ($old->photo_path && file_exists(public_path($old->photo_path))) {
-						@unlink(public_path($old->photo_path));
-					}
-				}
-
-				M_GymReviewPhoto::where('gym_review_id', $review->id)->delete();
-
-				// Upload baru
-				foreach ($request->file('slide_photos') as $index => $slideFile) {
-					if (!$slideFile->isValid()) continue;
-
-					$slideName = 'gym_review_' . time() . "_{$index}.jpg";
-					$slidePath = public_path('uploads/review/' . $slideName);
-
-					if (!file_exists(public_path('uploads/review'))) {
-						mkdir(public_path('uploads/review'), 0755, true);
-					}
-
-					$manager = new ImageManager(driver: new Driver());
-					$manager->read($slideFile->getRealPath())
-						->resize(1000, null, fn($c) => $c->aspectRatio())
-						->toJpeg(80)
-						->save($slidePath);
-
-					M_GymReviewPhoto::create([
-						'gym_review_id' => $review->id,
-						'grp_photo' => 'uploads/review/' . $slideName,
-						'created_by' => $request->user()->id,
-						'created_at' => Carbon::now(),
-						'updated_at' => null,
-					]);
-				}
+				uploadMultipleImages(
+					modelClass: M_GymReviewPhoto::class,
+					foreignKey: 'gym_review_id',
+					foreignId: $review->id,
+					files: $request->file('slide_photos'),
+					photoField: 'grp_photo',
+					folderPath: 'uploads/review',
+					userId: $request->user()->id
+				);
 			}
 
 			DB::commit();
@@ -229,6 +178,8 @@ class C_GymReview
 	 */
 	public function show($idEncrypted)
 	{
+		checkAccess('gym_review', 'a_read');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -238,30 +189,7 @@ class C_GymReview
 			]);
 		}
 
-		$data = DB::table('tbl_gym_reviews as gr')
-			->select(
-				'gr.id',
-				'g.id as gym_id',
-				'u.id as membership_id',
-				'p.id as plan_id',
-				'u.name',
-				'u.address',
-				'u.phone',
-				'u.email',
-				'p.pl_name',
-				'p.pl_type',
-				'gr.gr_rating',
-				'gr.gr_review',
-				'gr.gr_is_approved',
-				'gr.created_at',
-				'g.g_name'
-			)
-			->leftJoin('tbl_gyms as g', 'g.id', '=', 'gr.gym_id')
-			->leftJoin('tbl_memberships as m', 'm.id', '=', 'gr.membership_id')
-			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-			->where('gr.id', $id)
-			->first();
+		$data = $this->M_GymReview->getDetailDataById($id);
 
 		$detail = DB::table('tbl_gym_review_photos')->where('gym_review_id', $id)->get();
 
@@ -285,6 +213,8 @@ class C_GymReview
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('gym_review', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -294,27 +224,7 @@ class C_GymReview
 			]);
 		}
 
-		$data = DB::table('tbl_gym_reviews as gr')
-			->select(
-				'gr.id',
-				'g.id as gym_id',
-				'u.id as membership_id',
-				'p.id as plan_id',
-				'u.name',
-				'p.pl_name',
-				'p.pl_type',
-				'gr.gr_rating',
-				'gr.gr_review',
-				'gr.gr_is_approved',
-				'gr.created_at',
-				'g.g_name'
-			)
-			->leftJoin('tbl_gyms as g', 'g.id', '=', 'gr.gym_id')
-			->leftJoin('tbl_memberships as m', 'm.id', '=', 'gr.membership_id')
-			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-			->where('gr.id', $id)
-			->first();
+		$data = $this->M_GymReview->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -336,6 +246,8 @@ class C_GymReview
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('gym_review', 'a_update');
+
 		$data = M_GymReview::find($id);
 
 		if (!$data) {
@@ -345,29 +257,14 @@ class C_GymReview
 			]);
 		}
 
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'membership_id'	=> 'required',
-				'gym_id'	=> 'required',
-				'gr_review'	=> 'required',
-				'gr_rating'	=> 'required',
-				'gr_is_approved'	=> 'required',
-			], [
-				'membership_id.required' => 'Must Be Filled.',
-				'gym_id.required' => 'Must Be Filled.',
-				'gr_review.required' => 'Must Be Filled.',
-				'gr_rating.required' => 'Must Be Filled.',
-				'gr_is_approved.required' => 'Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			$data->update([
 				'membership_id' => $request->membership_id,
@@ -379,42 +276,17 @@ class C_GymReview
 				'updated_at' => Carbon::now(),
 			]);
 
+			// Upload multiple slide photos
 			if ($request->hasFile('slide_photos')) {
-				// Hapus semua foto lama gym
-				$oldPhotos = M_GymReviewPhoto::where('gym_review_id', $data->id)->get();
-				foreach ($oldPhotos as $old) {
-					if ($old->photo_path && file_exists(public_path($old->photo_path))) {
-						@unlink(public_path($old->photo_path));
-					}
-				}
-
-				M_GymReviewPhoto::where('gym_review_id', $data->id)->delete();
-
-				// Upload baru
-				foreach ($request->file('slide_photos') as $index => $slideFile) {
-					if (!$slideFile->isValid()) continue;
-
-					$slideName = 'gym_review_' . time() . "_{$index}.jpg";
-					$slidePath = public_path('uploads/review/' . $slideName);
-
-					if (!file_exists(public_path('uploads/review'))) {
-						mkdir(public_path('uploads/review'), 0755, true);
-					}
-
-					$manager = new ImageManager(driver: new Driver());
-					$manager->read($slideFile->getRealPath())
-						->resize(1000, null, fn($c) => $c->aspectRatio())
-						->toJpeg(80)
-						->save($slidePath);
-
-					M_GymReviewPhoto::create([
-						'gym_review_id' => $data->id,
-						'gp_photo' => 'uploads/review/' . $slideName,
-						'created_by' => $request->user()->id,
-						'created_at' => Carbon::now(),
-						'updated_at' => null,
-					]);
-				}
+				uploadMultipleImages(
+					modelClass: M_GymReviewPhoto::class,
+					foreignKey: 'gym_review_id',
+					foreignId: $id,
+					files: $request->file('slide_photos'),
+					photoField: 'grp_photo',
+					folderPath: 'uploads/review',
+					userId: $request->user()->id
+				);
 			}
 
 			DB::commit();
@@ -437,6 +309,8 @@ class C_GymReview
 	 */
 	public function destroy($id)
 	{
+		checkAccess('gym_review', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -456,19 +330,11 @@ class C_GymReview
 		try {
 			DB::beginTransaction();
 
-			// Hapus file foto dan row dari tabel
-			foreach ($photos as $photo) {
+			// Delete Photo if exists
+			deleteMultiplePhotos($photos, 'grp_photo');
 
-				if ($photo->grp_photo && Storage::exists('public/' . $photo->grp_photo)) {
-					Storage::delete('public/' . $photo->grp_photo);
-				}
-			}
-
-			// Hapus row foto via query builder
-			DB::table('tbl_gym_review_photos')->where('gym_review_id', $id)->delete();
-
-			// Hapus data review
-			DB::table('tbl_gym_reviews')->where('id', $id)->delete();
+			$photos->delete();
+			$data->delete();
 
 			DB::commit();
 			return response()->json([
@@ -483,5 +349,22 @@ class C_GymReview
 				'error' => $e->getMessage()
 			]);
 		}
+	}
+
+	private function validationData(Request $request)
+	{
+		return Validator::make($request->all(), [
+			'membership_id'	=> 'required',
+			'gym_id'	=> 'required',
+			'gr_review'	=> 'required',
+			'gr_rating'	=> 'required',
+			'gr_is_approved'	=> 'required',
+		], [
+			'membership_id.required' => 'Must Be Filled.',
+			'gym_id.required' => 'Must Be Filled.',
+			'gr_review.required' => 'Must Be Filled.',
+			'gr_rating.required' => 'Must Be Filled.',
+			'gr_is_approved.required' => 'Must Be Filled.',
+		]);
 	}
 }
