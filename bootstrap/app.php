@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RememberMe;
 use App\Http\Middleware\ShareUser;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -13,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
 	)
 	->withMiddleware(function (Middleware $middleware) {
 		$middleware->append(ShareUser::class);
+		$middleware->append(RememberMe::class);
 	})
 	->withExceptions(function (Exceptions $exceptions) {
 		//
