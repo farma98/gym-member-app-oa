@@ -25,6 +25,7 @@ return new class extends Migration
 			$table->date('birth_date')->nullable();
 			$table->enum('gender', ['male', 'female'])->nullable();
 			$table->string('photo', 255)->nullable();
+			$table->string('remember_token', 255)->nullable();
 			$table->boolean('status')->default(true);
 			$table->string('otp_code', 6)->nullable();
 			$table->timestamp('otp_expired_at')->nullable();

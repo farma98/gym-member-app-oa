@@ -11,7 +11,7 @@ return new class extends Migration
 	 */
 	public function up(): void
 	{
-		Schema::create('tbl_profit_sharings', function (Blueprint $table) {
+		Schema::create('tbl_profit_gyms', function (Blueprint $table) {
 			$table->id();
 			$table->foreignId('plan_gym_id')->constrained('tbl_plan_gyms')->onDelete('cascade');
 			$table->integer('ps_app_percentage')->default(0);
@@ -21,6 +21,7 @@ return new class extends Migration
 			$table->boolean('ps_is_active')->default(true);
 			$table->tinyInteger('ps_daily_limit')->default(0);
 			$table->tinyInteger('ps_weekly_limit')->default(0);
+			$table->tinyInteger('ps_credit_limit')->default(0);
 			// $table->datetime('ps_start_date');
 			// $table->datetime('ps_end_date');
 
@@ -36,6 +37,6 @@ return new class extends Migration
 	 */
 	public function down(): void
 	{
-		Schema::dropIfExists('tbl_profit_sharings');
+		Schema::dropIfExists('tbl_profit_gyms');
 	}
 };

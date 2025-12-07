@@ -15,7 +15,7 @@ return new class extends Migration
 			$table->id();
 			$table->foreignId('gym_id')->constrained('tbl_gyms')->onDelete('cascade');
 			$table->foreignId('membership_payment_id')->constrained('tbl_membership_payments')->onDelete('cascade');
-			$table->foreignId('profit_sharing_id')->constrained('tbl_profit_sharings')->onDelete('cascade');
+			$table->foreignId('profit_gym_id')->constrained('tbl_profit_gyms')->onDelete('cascade');
 			$table->bigInteger('pt_app_amount')->default(0);
 			$table->bigInteger('pt_gym_amount')->default(0);
 			$table->bigInteger('pt_total_amount')->default(0);
