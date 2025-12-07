@@ -21,7 +21,7 @@
         <!-- Modal -->
         <x-modal>
             <div class="col-12">
-                <label class="form-label">Name</label>
+                <label class="form-label fw-bold">Name</label>
                 <input type="text" class="form-control" placeholder="City" x-model="form.c_name">
                 <div class="text-danger" x-text="errors.c_name"></div>
             </div>

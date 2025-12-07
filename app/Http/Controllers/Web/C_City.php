@@ -16,6 +16,7 @@ class C_City
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_City = new M_City();
 	}
 
 	/**
@@ -23,6 +24,8 @@ class C_City
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_city', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'City Data Location';
@@ -76,25 +79,16 @@ class C_City
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_city', 'a_create');
+
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'c_name' => 'required|unique:tbl_cities,c_name|regex:/^[\w\s.,\-()]+$/u',
-				'province_id' => 'required',
-			], [
-				'c_name.required' => 'Name Must Be Filled.',
-				'c_name.unique' => 'Name Cannot Be The Same.',
-				'c_name.regex' => 'Name Contains Invalid Characters.',
-				'province_id.required' => 'Province Must Be Choose.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			M_City::create([
 				'c_name' => $request->c_name,
@@ -132,6 +126,8 @@ class C_City
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('md_city', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -141,11 +137,7 @@ class C_City
 			]);
 		}
 
-		$data = DB::table('tbl_cities as c')
-			->leftJoin('tbl_provincies as p', 'c.province_id', '=', 'p.id')
-			->select('c.id', 'c.c_name', 'p.p_name', 'c.province_id')
-			->where('c.id', $id)
-			->first();
+		$data = $this->M_City->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -167,6 +159,8 @@ class C_City
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('md_city', 'a_update');
+
 		$data = M_City::find($id);
 
 		if (!$data) {
@@ -176,25 +170,14 @@ class C_City
 			]);
 		}
 
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'c_name' => 'required|regex:/^[\w\s.,\-()]+$/u|unique:tbl_cities,c_name,' . $data->id,
-				'province_id' => 'required',
-			], [
-				'c_name.required' => 'Must Be Filled.',
-				'c_name.unique' => 'Cannot Be The Same.',
-				'c_name.regex' => 'Contains Invalid Characters.',
-				'province_id.required' => 'Province Must Be Choose.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			$data->update([
 				'c_name'       => $request->c_name,
@@ -223,6 +206,8 @@ class C_City
 	 */
 	public function destroy($id)
 	{
+		checkAccess('md_city', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -258,16 +243,23 @@ class C_City
 		}
 	}
 
-	public function select(Request $request)
+	public function selectAll(Request $request)
 	{
-		$term = $request->input('term', $request->input('name', ''));
+		return response()->json(['results' => $this->M_City->selectAll($request->term)]);
+	}
 
-		$results = M_City::where('c_name', 'LIKE', '%' . $term . '%')
-			->select('id', 'c_name as text') // ✅ ubah key jadi 'text'
-			->orderBy('c_name')
-			->limit(20)
-			->get();
+	private function validationData(Request $request, $id = null)
+	{
+		$unique = $id ? ",$id" : '';
 
-		return response()->json(['results' => $results]);
+		return  Validator::make($request->all(), [
+			'c_name' => "required|regex:/^[\w\s.,\-()]+$/u|unique:tbl_cities,c_name$unique",
+			'province_id' => 'required',
+		], [
+			'c_name.required' => 'Name Must Be Filled.',
+			'c_name.unique' => 'Name Cannot Be The Same.',
+			'c_name.regex' => 'Name Contains Invalid Characters.',
+			'province_id.required' => 'Province Must Be Choose.',
+		]);
 	}
 }
