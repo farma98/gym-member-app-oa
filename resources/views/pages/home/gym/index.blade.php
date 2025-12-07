@@ -24,37 +24,37 @@
         <!-- Modal -->
         <x-modal @show.bs.modal="resetForm()">
             <div class="col-6">
-                <label class="form-label">Name</label>
+                <label class="form-label fw-bold">Name</label>
                 <input type="text" class="form-control" placeholder="Gym" x-model="form.g_name">
                 <div class="text-danger" x-text="errors.g_name"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Phone</label>
+                <label class="form-label fw-bold">Phone</label>
                 <input type="text" class="form-control" placeholder="085731147130" x-model="form.g_phone">
                 <div class="text-danger" x-text="errors.g_phone"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Email</label>
+                <label class="form-label fw-bold">Email</label>
                 <input type="email" class="form-control" placeholder="app@gmail.com" x-model="form.g_email">
                 <div class="text-danger" x-text="errors.g_email"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Website</label>
+                <label class="form-label fw-bold">Website</label>
                 <input type="text" class="form-control" placeholder="App" x-model="form.g_website">
                 <div class="text-danger" x-text="errors.g_website"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Opening Time</label>
+                <label class="form-label fw-bold">Opening Time</label>
                 <input type="time" class="form-control" x-model="form.g_opening_time">
                 <div class="text-danger" x-text="errors.g_opening_time"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Closing Time</label>
+                <label class="form-label fw-bold">Closing Time</label>
                 <input type="time" class="form-control" x-model="form.g_closing_time">
                 <div class="text-danger" x-text="errors.g_closing_time"></div>
             </div>
@@ -82,25 +82,25 @@
             </div>
 
             <div class="col-6">
-                <label class="form-label">Latitude</label>
+                <label class="form-label fw-bold">Latitude</label>
                 <input type="text" class="form-control" x-model="form.g_latitude" @input="updateMarkerByInput()">
                 <div class="text-danger" x-text="errors.g_latitude"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label"><Label></Label>Longitude</label>
+                <label class="form-label fw-bold"><Label></Label>Longitude</label>
                 <input type="text" class="form-control" x-model="form.g_longitude" @input="updateMarkerByInput()">
                 <div class="text-danger" x-text="errors.g_longitude"></div>
             </div>
 
             <div class="col-12">
-                <label class="form-label">Address</label>
+                <label class="form-label fw-bold">Address</label>
                 <textarea class="form-control" x-model="form.g_address" rows="3"></textarea>
                 <div class="text-danger" x-text="errors.g_address"></div>
             </div>
 
             <div class="col-12">
-                <label class="form-label">Photo</label>
+                <label class="form-label fw-bold">Photo</label>
 
                 <input class="form-control" type="file" x-ref="photoInput" accept="image/*"
                     @change="handlePhotoChange">
@@ -122,7 +122,7 @@
             </div>
 
             <div class="col-12">
-                <label class="form-label">Slide Photos</label>
+                <label class="form-label fw-bold">Slide Photos</label>
                 <input type="file" multiple x-ref="slidePhotos" @change="handleSlideFilesChange"
                     class="form-control mb-3">
 
@@ -153,7 +153,7 @@
                     <input class="form-check-input" type="checkbox" id="flexSwitchCheckChecked"
                         x-model="form.g_is_active" :checked="form.g_is_active == 1"
                         @change="form.g_is_active = $event.target.checked ? 1 : 0">
-                    <label class="form-check-label" for="flexSwitchCheckChecked">Status</label>
+                    <label class="form-check-label fw-bold" for="flexSwitchCheckChecked">Status</label>
                 </div>
             </div>
         </x-modal>

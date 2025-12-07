@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Web;
 
 use App\Models\M_Gym;
 use App\Models\M_GymPhoto;
-use App\Models\M_Membership;
 use Carbon\Carbon;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
@@ -21,6 +20,7 @@ class C_Gym
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_Gym = new M_Gym();
 	}
 
 	/**
@@ -28,6 +28,8 @@ class C_Gym
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_gym_area', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Area Data Gym';
@@ -48,14 +50,12 @@ class C_Gym
 			$length = $pagination['length'];
 			$page = $pagination['page'];
 
-			$data = DB::table('tbl_gyms as g')
-				->select('g.id', 'g.g_name', 'g.g_phone', 'g.g_address', 'g.g_is_active', 'g.g_photo')
-				->orderBy('g.created_at', 'desc')->get();
+			$data = $this->M_Gym->getAllData();
 			return DataTables::of($data)
 				->addIndexColumn()
 				->addColumn('g_photo', function ($row) {
-					if ($row->g_photo && file_exists(public_path($row->g_photo))) {
-						$photoUrl = asset($row->g_photo);
+					if ($row->g_photo && Storage::disk('public')->exists($row->g_photo)) {
+						$photoUrl = asset('storage/' . $row->g_photo);
 						return '<img src="' . $photoUrl . '" alt="Gym Photo" width="45" height="45" class="rounded-circle border" />';
 					} else {
 						return '<img src="' . asset('assets/img/default-user.png') . '" alt="No Photo" width="45" height="45" class="rounded-circle border" />';
@@ -125,77 +125,20 @@ class C_Gym
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_gym_area', 'a_create');
+
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
 
-			$validator = Validator::make($request->all(), [
-				'g_name' => 'required|unique:tbl_gyms,g_name',
-				'g_phone' => 'required|unique:tbl_gyms,g_phone',
-				'g_email' => 'required|unique:tbl_gyms,g_email|email',
-				'g_website' => 'required|unique:tbl_gyms,g_website',
-				'g_opening_time' => 'required',
-				'g_closing_time' => 'required',
-				'province_id' => 'required',
-				'city_id' => 'required',
-				'g_latitude' => 'required',
-				'g_longitude' => 'required',
-				'g_address' => 'required',
-				'g_is_active'	=> 'required',
-				'g_photo'   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-			], [
-				'g_name.required' => 'Must Be Filled.',
-				'g_name.unique' => 'Gym Name Cannot Be Same.',
-				'g_phone.required' => 'Must Be Filled.',
-				'g_phone.unique' => 'Gym Phone Cannot Be Same.',
-				'g_email.required' => 'Must Be Filled.',
-				'g_email.unique' => 'Gym Email Cannot Be Same.',
-				'g_website.required' => 'Must Be Filled.',
-				'g_website.unique' => 'Gym Website Cannot Be Same.',
-				'g_opening_time.required' => 'Must Be Filled.',
-				'g_closing_time.required' => 'Must Be Filled.',
-				'province_id.required' => 'Must Be Filled.',
-				'city_id.required' => 'Must Be Filled.',
-				'g_latitude.required' => 'Must Be Filled.',
-				'g_longitude.required' => 'Must Be Filled.',
-				'g_address.required' => 'Must Be Filled.',
-				'g_is_active.required' => 'Must Be Filled.',
-				'g_photo.image' => 'Invalid Format.',
-				'g_photo.mimes' => 'Invalid Format.',
-				'g_photo.max' => 'Maximum 2MB.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
-			$photoPath = null;
-			if ($request->hasFile('g_photo')) {
-				$file = $request->file('g_photo');
-				$filename = 'gym_' . time() . '.jpg';
-				$path = public_path('uploads/gym/' . $filename);
-
-				if (!file_exists(public_path('uploads/gym'))) {
-					mkdir(public_path('uploads/gym'), 0755, true);
-				}
-
-				// Inisialisasi ImageManager (gunakan GD driver)
-				$manager = new ImageManager(
-					driver: new Driver()
-				);
-
-				// Kompres dan resize gambar
-				$image = $manager->read($file->getRealPath())
-					->resize(800, null, function ($constraint) {
-						$constraint->aspectRatio();
-					})
-					->toJpeg(75)
-					->save($path);
-
-				$photoPath = 'uploads/gym/' . $filename;
-			}
+			$photoPath = $request->hasFile('g_photo')
+				? uploadSinglePhoto($request->g_photo, null, 'uploads/gym', 'gym_' . time() . '.jpg')
+				: null;
 
 			$gym = M_Gym::create([
 				'g_name' => $request->g_name,
@@ -216,43 +159,19 @@ class C_Gym
 				'updated_at' => null,
 			]);
 
+			$gymId = $gym->id;
+
 			// Upload multiple slide photos
 			if ($request->hasFile('slide_photos')) {
-				// Hapus semua foto lama gym
-				$oldPhotos = M_GymPhoto::where('gym_id', $gym->id)->get();
-				foreach ($oldPhotos as $old) {
-					if ($old->photo_path && file_exists(public_path($old->photo_path))) {
-						@unlink(public_path($old->photo_path));
-					}
-				}
-
-				M_GymPhoto::where('gym_id', $gym->id)->delete();
-
-				// Upload baru
-				foreach ($request->file('slide_photos') as $index => $slideFile) {
-					if (!$slideFile->isValid()) continue;
-
-					$slideName = 'gym_slide_' . time() . "_{$index}.jpg";
-					$slidePath = public_path('uploads/gym/' . $slideName);
-
-					if (!file_exists(public_path('uploads/gym'))) {
-						mkdir(public_path('uploads/gym'), 0755, true);
-					}
-
-					$manager = new ImageManager(driver: new Driver());
-					$manager->read($slideFile->getRealPath())
-						->resize(1000, null, fn($c) => $c->aspectRatio())
-						->toJpeg(80)
-						->save($slidePath);
-
-					M_GymPhoto::create([
-						'gym_id' => $gym->id,
-						'gp_photo' => 'uploads/gym/' . $slideName,
-						'created_by' => $request->user()->id,
-						'created_at' => Carbon::now(),
-						'updated_at' => null,
-					]);
-				}
+				uploadMultipleImages(
+					modelClass: M_GymPhoto::class,
+					foreignKey: 'gym_id',
+					foreignId: $gymId,
+					files: $request->file('slide_photos'),
+					photoField: 'gp_photo',
+					folderPath: 'uploads/gym',
+					userId: $request->user()->id
+				);
 			}
 
 			DB::commit();
@@ -275,6 +194,8 @@ class C_Gym
 	 */
 	public function show($idEncrypted)
 	{
+		checkAccess('md_gym_area', 'a_read');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -284,12 +205,7 @@ class C_Gym
 			]);
 		}
 
-		$data = DB::table('tbl_gyms as g')
-			->select('g.id', 'g.g_name', 'g.g_phone', 'g.g_email', 'g.g_address', 'g.g_website', 'g.g_opening_time', 'g.g_closing_time', 'g.province_id', 'g.city_id', 'g.g_latitude', 'g.g_longitude', 'g.g_is_active', 'p.p_name', 'c.c_name', 'g.g_opening_time', 'g.g_closing_time', 'g.g_photo')
-			->leftJoin('tbl_provincies as p', 'g.province_id', '=', 'p.id')
-			->leftJoin('tbl_cities as c', 'g.city_id', '=', 'c.id')
-			->where('g.id', $id)
-			->first();
+		$data = $this->M_Gym->getDetailDataById($id);
 
 		$detail = DB::table('tbl_gym_photos')->where('gym_id', $id)->get();
 
@@ -313,6 +229,8 @@ class C_Gym
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('md_gym_area', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -322,12 +240,7 @@ class C_Gym
 			]);
 		}
 
-		$data = DB::table('tbl_gyms as g')
-			->select('g.id', 'g.g_name', 'g.g_phone', 'g.g_email', 'g.g_address', 'g.g_website', 'g.g_opening_time', 'g.g_closing_time', 'g.province_id', 'g.city_id', 'g.g_latitude', 'g.g_longitude', 'g.g_is_active', 'p.p_name', 'c.c_name', 'g.g_opening_time', 'g.g_closing_time')
-			->leftJoin('tbl_provincies as p', 'g.province_id', '=', 'p.id')
-			->leftJoin('tbl_cities as c', 'g.city_id', '=', 'c.id')
-			->where('g.id', $id)
-			->first();
+		$data = $data = $this->M_Gym->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -349,6 +262,8 @@ class C_Gym
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('md_gym_area', 'a_update');
+
 		$data = M_Gym::find($id);
 
 		if (!$data) {
@@ -358,83 +273,17 @@ class C_Gym
 			]);
 		}
 
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
 
-			$validator = Validator::make($request->all(), [
-				'g_name' => 'required|unique:tbl_gyms,g_name,' . $data->id,
-				'g_phone' => 'required|unique:tbl_gyms,g_phone,' . $data->id,
-				'g_email' => 'required|email|unique:tbl_gyms,g_email,' . $data->id,
-				'g_website' => 'required|unique:tbl_gyms,g_website,' . $data->id,
-				'g_opening_time' => 'required',
-				'g_closing_time' => 'required',
-				'province_id' => 'required',
-				'city_id' => 'required',
-				'g_latitude' => 'required',
-				'g_longitude' => 'required',
-				'g_address' => 'required',
-				'g_is_active' => 'required',
-				'g_photo'   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-			], [
-				'g_name.required' => 'Must Be Filled.',
-				'g_name.unique' => 'Gym Name Cannot Be Same.',
-				'g_phone.required' => 'Must Be Filled.',
-				'g_phone.unique' => 'Gym Phone Cannot Be Same.',
-				'g_email.required' => 'Must Be Filled.',
-				'g_email.unique' => 'Gym Email Cannot Be Same.',
-				'g_website.required' => 'Must Be Filled.',
-				'g_website.unique' => 'Gym Website Cannot Be Same.',
-				'g_opening_time.required' => 'Must Be Filled.',
-				'g_closing_time.required' => 'Must Be Filled.',
-				'province_id.required' => 'Must Be Filled.',
-				'city_id.required' => 'Must Be Filled.',
-				'g_latitude.required' => 'Must Be Filled.',
-				'g_longitude.required' => 'Must Be Filled.',
-				'g_address.required' => 'Must Be Filled.',
-				'g_is_active.required' => 'Must Be Filled.',
-				'g_photo.image' => 'Invalid Format.',
-				'g_photo.mimes' => 'Invalid Format.',
-				'g_photo.max' => 'Maximum 2MB.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
-			// 🖼️ Handle Foto Baru
-			$photoPath = $data->photo; // default tetap pakai foto lama
 			if ($request->hasFile('g_photo')) {
-
-				// Hapus foto lama jika ada
-				if ($data->photo && file_exists(public_path($data->photo))) {
-					@unlink(public_path($data->photo));
-				}
-
-				$file = $request->file('g_photo');
-				$filename = 'gym_' . time() . '.jpg';
-				$path = public_path('uploads/gym/' . $filename);
-
-				if (!file_exists(public_path('uploads/gym'))) {
-					mkdir(public_path('uploads/gym'), 0755, true);
-				}
-
-				// Inisialisasi ImageManager (gunakan GD driver)
-				$manager = new ImageManager(
-					driver: new Driver()
-				);
-
-				// Kompres dan resize gambar
-				$image = $manager->read($file->getRealPath())
-					->resize(800, null, function ($constraint) {
-						$constraint->aspectRatio();
-					})
-					->toJpeg(75)
-					->save($path);
-
-				$photoPath = 'uploads/gym/' . $filename;
+				$photoPath =  uploadSinglePhoto($request->g_photo, $data->g_photo, 'uploads/gym', 'gym_' . time() . '.jpg');
 			}
 
 			$updateData = [
@@ -460,42 +309,17 @@ class C_Gym
 
 			$data->update($updateData);
 
+			// Upload multiple slide photos
 			if ($request->hasFile('slide_photos')) {
-				// Hapus semua foto lama gym
-				$oldPhotos = M_GymPhoto::where('gym_id', $data->id)->get();
-				foreach ($oldPhotos as $old) {
-					if ($old->photo_path && file_exists(public_path($old->photo_path))) {
-						@unlink(public_path($old->photo_path));
-					}
-				}
-
-				M_GymPhoto::where('gym_id', $data->id)->delete();
-
-				// Upload baru
-				foreach ($request->file('slide_photos') as $index => $slideFile) {
-					if (!$slideFile->isValid()) continue;
-
-					$slideName = 'gym_slide_' . time() . "_{$index}.jpg";
-					$slidePath = public_path('uploads/gym/' . $slideName);
-
-					if (!file_exists(public_path('uploads/gym'))) {
-						mkdir(public_path('uploads/gym'), 0755, true);
-					}
-
-					$manager = new ImageManager(driver: new Driver());
-					$manager->read($slideFile->getRealPath())
-						->resize(1000, null, fn($c) => $c->aspectRatio())
-						->toJpeg(80)
-						->save($slidePath);
-
-					M_GymPhoto::create([
-						'gym_id' => $data->id,
-						'gp_photo' => 'uploads/gym/' . $slideName,
-						'created_by' => $request->user()->id,
-						'created_at' => Carbon::now(),
-						'updated_at' => null,
-					]);
-				}
+				uploadMultipleImages(
+					modelClass: M_GymPhoto::class,
+					foreignKey: 'gym_id',
+					foreignId: $id,
+					files: $request->file('slide_photos'),
+					photoField: 'gp_photo',
+					folderPath: 'uploads/gym',
+					userId: $request->user()->id
+				);
 			}
 
 			DB::commit();
@@ -518,6 +342,8 @@ class C_Gym
 	 */
 	public function destroy($id)
 	{
+		checkAccess('md_gym_area', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -537,12 +363,10 @@ class C_Gym
 		try {
 			DB::beginTransaction();
 
+			deleteSinglePhoto($data->g_photo);
+			deleteMultiplePhotos($photos, 'gp_photo');
 
-			if ($data->g_photo && Storage::exists('public/' . $photos->g_photo)) {
-				Storage::delete('public/' . $data->g_photo);
-			}
-
-			// Hapus file foto dan row dari tabel
+			// Delete Photo if exists
 			foreach ($photos as $photo) {
 
 				if ($photo->gp_photo && Storage::exists('public/' . $photo->gp_photo)) {
@@ -550,11 +374,8 @@ class C_Gym
 				}
 			}
 
-			// Hapus row foto via query builder
-			DB::table('tbl_gym_photos')->where('gym_review_id', $id)->delete();
-
-			// Hapus data review
-			DB::table('tbl_gyms')->where('id', $id)->delete();
+			$photos->delete();
+			$data->delete();
 
 			DB::commit();
 			return response()->json([
@@ -571,9 +392,6 @@ class C_Gym
 		}
 	}
 
-	// =======================================
-	// SELECT GYM TANPA FILTER (default)
-	// =======================================
 	public function select(Request $request)
 	{
 		$search = $request->get('search', '');
@@ -595,9 +413,6 @@ class C_Gym
 		return response()->json(['results' => $results]);
 	}
 
-	// ====================================================
-	// SELECT GYM BY MEMBERSHIP (Tanpa parameter)
-	// ====================================================
 	public function selectGymByMembership(Request $request)
 	{
 		$search = $request->get('term', '');
@@ -619,12 +434,8 @@ class C_Gym
 		]);
 	}
 
-	// ====================================================
-	// SELECT GYM BY MEMBERSHIP ID (Dipanggil Alpine)
-	// ====================================================
 	public function selectGymByMembershipById($membership_id)
 	{
-		// Gym yang memiliki membership (misal pivot: tbl_memberships)
 		$data = DB::table('tbl_memberships')
 			->join('tbl_plans', 'tbl_plans.id', '=', 'tbl_memberships.plan_id')
 			->join('tbl_plan_gyms', 'tbl_plan_gyms.plan_id', '=', 'tbl_plans.id')
@@ -641,6 +452,47 @@ class C_Gym
 					'type' => $gym->pl_type
 				];
 			})
+		]);
+	}
+
+	private function validationData(Request $request, $id = null)
+	{
+		$unique = $id ? ",$id" : '';
+
+		return Validator::make($request->all(), [
+			'g_name' => "required|unique:tbl_gyms,g_name$unique",
+			'g_phone' => "required|unique:tbl_gyms,g_phone$unique",
+			'g_email' => "required|email|unique:tbl_gyms,g_email$unique",
+			'g_website' => "required|unique:tbl_gyms,g_website$unique",
+			'g_opening_time' => 'required',
+			'g_closing_time' => 'required',
+			'province_id' => 'required',
+			'city_id' => 'required',
+			'g_latitude' => 'required',
+			'g_longitude' => 'required',
+			'g_address' => 'required',
+			'g_is_active'	=> 'required',
+			'g_photo'   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+		], [
+			'g_name.required' => 'Must Be Filled.',
+			'g_name.unique' => 'Gym Name Cannot Be Same.',
+			'g_phone.required' => 'Must Be Filled.',
+			'g_phone.unique' => 'Gym Phone Cannot Be Same.',
+			'g_email.required' => 'Must Be Filled.',
+			'g_email.unique' => 'Gym Email Cannot Be Same.',
+			'g_website.required' => 'Must Be Filled.',
+			'g_website.unique' => 'Gym Website Cannot Be Same.',
+			'g_opening_time.required' => 'Must Be Filled.',
+			'g_closing_time.required' => 'Must Be Filled.',
+			'province_id.required' => 'Must Be Filled.',
+			'city_id.required' => 'Must Be Filled.',
+			'g_latitude.required' => 'Must Be Filled.',
+			'g_longitude.required' => 'Must Be Filled.',
+			'g_address.required' => 'Must Be Filled.',
+			'g_is_active.required' => 'Must Be Filled.',
+			'g_photo.image' => 'Invalid Format.',
+			'g_photo.mimes' => 'Invalid Format.',
+			'g_photo.max' => 'Maximum 2MB.',
 		]);
 	}
 }
