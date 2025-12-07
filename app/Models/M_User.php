@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 class M_User extends Authenticatable
 {
@@ -38,6 +39,7 @@ class M_User extends Authenticatable
 		'locked_at',
 		'is_locked',
 		'is_logged_in',
+		'remember_token',
 		'created_by',
 		'updated_by',
 	];
@@ -86,5 +88,50 @@ class M_User extends Authenticatable
 	public function updater()
 	{
 		return $this->belongsTo(M_User::class, 'updated_by');
+	}
+
+	// =========================================================================================================================
+
+	public function getAllData()
+	{
+		return DB::table('tbl_users as u')
+			->select('u.id', 'u.name', 'u.username', 'u.email', 'u.phone', 'u.status', 'r.r_name', 'u.photo')
+			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
+			->where('u.id', '!=', 1)
+			->orderBy('u.created_at', 'desc')->get();
+	}
+
+	public function getDetailDataById($id)
+	{
+		return DB::table('tbl_users as u')
+			->select('u.id', 'u.name', 'u.username', 'u.email', 'u.phone', 'u.status', 'r.r_name', 'p.p_name', 'c.c_name', 'u.birth_date', 'u.gender', 'u.address', 'u.province_id', 'u.city_id', 'u.role_id', 'u.photo')
+			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
+			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
+			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
+			->where('u.id', $id)
+			->first();
+	}
+
+	public function selectAll($term)
+	{
+		return M_User::where('name', 'LIKE', '%' . $term . '%')
+			->select('id', 'name as text')
+			->orderBy('name')
+			->where('role_id', '!=', 1)
+			->where('status', 1)
+			->limit(20)
+			->get();
+	}
+
+	public function selectCustomer($term)
+	{
+		return  M_User::where('name', 'LIKE', '%' . $term . '%')
+			->leftJoin('tbl_roles', 'tbl_users.role_id', '=', 'tbl_roles.id')
+			->select('tbl_users.id', 'tbl_users.name as text')
+			->orderBy('name')
+			->where('status', 1)
+			->where('r_level', 4)
+			->limit(20)
+			->get();
 	}
 }
