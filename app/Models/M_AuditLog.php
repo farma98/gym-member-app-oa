@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class M_AuditLog extends Model
 {
@@ -47,5 +48,14 @@ class M_AuditLog extends Model
 	public function updater()
 	{
 		return $this->belongsTo(M_User::class, 'updated_by');
+	}
+
+	public function getDetailDataById($id)
+	{
+		return DB::table('tbl_audit_logs as al')
+			->select('al.id', 'al.al_description', 'al.al_data', 'u.name')
+			->leftJoin('tbl_users as u', 'al.user_id', '=', 'u.id')
+			->where('al.id', $id)
+			->first();
 	}
 }

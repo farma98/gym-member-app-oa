@@ -14,6 +14,7 @@ class C_AuditLog
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_AuditLog = new M_AuditLog();
 	}
 
 	/**
@@ -21,6 +22,8 @@ class C_AuditLog
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('log_history', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Audit Log Data';
@@ -107,6 +110,8 @@ class C_AuditLog
 	 */
 	public function show($idEncrypted)
 	{
+		checkAccess('log_history', 'a_read');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -116,11 +121,7 @@ class C_AuditLog
 			]);
 		}
 
-		$data = DB::table('tbl_audit_logs as al')
-			->select('al.id', 'al.al_description', 'al.al_data', 'u.name')
-			->leftJoin('tbl_users as u', 'al.user_id', '=', 'u.id')
-			->where('al.id', $id)
-			->first();
+		$data = $this->M_AuditLog->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
