@@ -47,8 +47,13 @@ class M_PaymentMethod extends Model
 		return $this->belongsTo(M_User::class, 'updated_by');
 	}
 
-	/**
-	 * Bisa ditambahkan relasi ke transaksi pembayaran jika ada
-	 * contohnya: public function membershipPayments() { ... }
-	 */
+	public function selectAll($term)
+	{
+		return M_PaymentMethod::where('pm_name', 'LIKE', '%' . $term . '%')
+			->select('id', 'pm_name as text')
+			->orderBy('pm_name')
+			->where('pm_is_active', 1)
+			->limit(20)
+			->get();
+	}
 }

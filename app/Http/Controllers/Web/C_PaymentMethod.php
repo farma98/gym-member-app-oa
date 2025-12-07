@@ -16,6 +16,7 @@ class C_PaymentMethod
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_PaymentMethod = new M_PaymentMethod();
 	}
 
 	/**
@@ -23,6 +24,8 @@ class C_PaymentMethod
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_payment_method', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Payment Method Data';
@@ -87,28 +90,16 @@ class C_PaymentMethod
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_payment_method', 'a_update');
+
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'pm_name' => 'required|unique:tbl_payment_methods,pm_name',
-				'pm_type' => 'required',
-				'pm_description' => 'required',
-				'pm_is_active'	=> 'required',
-			], [
-				'pm_name.required' => 'Must Be Filled.',
-				'pm_name.unique' => 'Name Cannot Be Same.',
-				'pm_type.required' => 'Must Be Filled.',
-				'pm_description.required' => 'Must Be Filled.',
-				'pm_is_active.required' => 'Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			$data = M_PaymentMethod::create([
 				'pm_name' => $request->pm_name,
@@ -150,6 +141,8 @@ class C_PaymentMethod
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('md_payment_method', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -181,6 +174,8 @@ class C_PaymentMethod
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('md_payment_method', 'a_update');
+
 		$data = M_PaymentMethod::find($id);
 
 		if (!$data) {
@@ -190,28 +185,14 @@ class C_PaymentMethod
 			]);
 		}
 
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'pm_name' => 'required|unique:tbl_payment_methods,pm_name,' . $data->id,
-				'pm_type' => 'required',
-				'pm_description' => 'required',
-				'pm_is_active' => 'required',
-			], [
-				'pm_name.required' => 'Must Be Filled.',
-				'pm_name.unique' => 'Name Cannot Be Same.',
-				'pm_type.required' => 'Must Be Filled.',
-				'pm_description.required' => 'Must Be Filled.',
-				'pm_is_active.required' => 'Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			// 🔥 ambil data sebelum update
 			$before = $data->toArray();
@@ -219,6 +200,7 @@ class C_PaymentMethod
 			$data->update([
 				'pm_name' => $request->pm_name,
 				'pm_description' => $request->pm_description,
+				'pm_type' => $request->pm_type,
 				'pm_is_active' => $request->pm_is_active,
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
@@ -256,6 +238,8 @@ class C_PaymentMethod
 	 */
 	public function destroy(Request $request, $id)
 	{
+		checkAccess('md_payment_method', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -301,17 +285,26 @@ class C_PaymentMethod
 		}
 	}
 
-	public function select(Request $request)
+	public function selectAll(Request $request)
 	{
-		$term = $request->input('term', $request->input('name', ''));
+		return response()->json(['results' => $this->M_PaymentMethod->selectAll($request->term)]);
+	}
 
-		$results = M_PaymentMethod::where('pm_name', 'LIKE', '%' . $term . '%')
-			->select('id', 'pm_name as text') // ✅ ubah key jadi 'text'
-			->orderBy('pm_name')
-			->where('pm_is_active', 1)
-			->limit(20)
-			->get();
+	private function validationData(Request $request, $id = null)
+	{
+		$unique = $id ? ",$id" : '';
 
-		return response()->json(['results' => $results]);
+		return Validator::make($request->all(), [
+			'pm_name' => "required|unique:tbl_payment_methods,pm_name$unique",
+			'pm_type' => 'required',
+			'pm_description' => 'required',
+			'pm_is_active' => 'required',
+		], [
+			'pm_name.required' => 'Must Be Filled.',
+			'pm_name.unique' => 'Name Cannot Be Same.',
+			'pm_type.required' => 'Must Be Filled.',
+			'pm_description.required' => 'Must Be Filled.',
+			'pm_is_active.required' => 'Must Be Filled.',
+		]);
 	}
 }

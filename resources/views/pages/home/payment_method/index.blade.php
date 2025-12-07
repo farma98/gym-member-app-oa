@@ -23,15 +23,15 @@
         <!-- Modal -->
         <x-modal>
             <div class="col-6">
-                <label class="form-label">Name</label>
+                <label class="form-label fw-bold">Name</label>
                 <input type="text" class="form-control" placeholder="BRI" x-model="form.pm_name">
                 <div class="text-danger" x-text="errors.pm_name"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Type</label>
+                <label class="form-label fw-bold">Type</label>
                 <select class="form-select" x-model="form.pm_type">
-                    <option selected="">Choose</option>
+                    <option disabled>Choose</option>
                     <option value="manual">MANUAL</option>
                     <option value="otomatis">OTOMATIS</option>
                 </select>
@@ -39,13 +39,13 @@
             </div>
 
             <div class="col-12">
-                <label class="form-label">Description</label>
+                <label class="form-label fw-bold">Description</label>
                 <input type="text" class="form-control" placeholder="Payment Method BRI" x-model="form.pm_description">
                 <div class="text-danger" x-text="errors.pm_description"></div>
             </div>
 
             <div class="col-12">
-                <label class="form-label">Photo</label>
+                <label class="form-label fw-bold">Photo</label>
                 <input class="form-control" type="file" x-model="form.pm_photo">
                 <div class="text-danger" x-text="errors.pm_photo"></div>
             </div>
@@ -54,7 +54,7 @@
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" id="flexSwitchCheckChecked" x-model="form.pm_is_active"
                         :checked="form.pm_is_active == 1" @change="form.pm_is_active = $event.target.checked ? 1 : 0">
-                    <label class="form-check-label" for="flexSwitchCheckChecked">Status</label>
+                    <label class="form-check-label fw-bold" for="flexSwitchCheckChecked">Status</label>
                 </div>
             </div>
         </x-modal>
