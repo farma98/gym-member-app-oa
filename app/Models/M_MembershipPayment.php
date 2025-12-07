@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class M_MembershipPayment extends Model
 {
@@ -24,6 +25,7 @@ class M_MembershipPayment extends Model
 		'mp_transaction_reference',
 		'mp_note',
 		'mp_status',
+		'mp_name',
 		'mp_proof_image',
 		'created_by',
 		'updated_by',
@@ -73,5 +75,28 @@ class M_MembershipPayment extends Model
 	public function transactionProfits()
 	{
 		return $this->hasMany(M_ProfitTransaction::class, 'membership_payment_id');
+	}
+
+	public function getAllData()
+	{
+		return DB::table('tbl_membership_payments as mp')
+			->select('mp.id', 'mp.mp_payment_date', 'mp.mp_amount', 'mp.mp_status', 'u.name', 'mp.mp_name', 'm.m_type', 'pm.pm_name', 'mp.mp_proof_image', 'm.m_qrcode_path')
+			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
+			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
+			->orderBy('mp.created_at', 'desc')->get();
+	}
+
+	public function getDetailDataById($id)
+	{
+		return DB::table('tbl_membership_payments as mp')
+			->select('mp.id', 'mp.mp_payment_date', 'mp.mp_amount', 'mp.mp_status', 'u.name', 'mp.mp_name', 'm.m_type', 'pm.pm_name')
+			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
+			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
+			->where('mp.id', $id)
+			->first();
 	}
 }

@@ -12,16 +12,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Yajra\DataTables\DataTables;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
+use Illuminate\Support\Facades\Storage;
 
 class C_MembershipPayment
 {
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_MembershipPayment = new M_MembershipPayment();
 	}
 
 	/**
@@ -29,6 +29,8 @@ class C_MembershipPayment
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('gym_transaction', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Membership Payment Data';
@@ -48,29 +50,23 @@ class C_MembershipPayment
 			$length = $pagination['length'];
 			$page = $pagination['page'];
 
-			$data = DB::table('tbl_membership_payments as mp')
-				->select('mp.id', 'mp.mp_payment_date', 'mp.mp_amount', 'mp.mp_status', 'u.name', 'p.pl_name', 'p.pl_type', 'pm.pm_name', 'mp.mp_proof_image', 'm.m_qrcode_path')
-				->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
-				->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
-				->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-				->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-				->orderBy('mp.created_at', 'desc')->get();
+			$data = $this->M_MembershipPayment->getAllData();
 			return DataTables::of($data)
 				->addIndexColumn()
-				->addColumn('pl_name', function ($row) {
-					return $row->pl_name . ' (' . $row->pl_type . ')';
+				->addColumn('mp_name', function ($row) {
+					return $row->mp_name . ' (' . $row->m_type . ')';
 				})
 				->addColumn('m_qrcode_path', function ($row) {
-					if ($row->m_qrcode_path && file_exists(public_path($row->m_qrcode_path))) {
-						$photoUrl = asset($row->m_qrcode_path);
-						return '<a href="' . $photoUrl . '" target="_blank" title="Lihat QR Code"><img src="' . $photoUrl . '" alt="Qrcode Photo" width="45" height="45" class="rounded-circle border" /></a>';
+					if ($row->m_qrcode_path && Storage::disk('public')->exists($row->m_qrcode_path)) {
+						$photoUrl = asset('storage/' . $row->m_qrcode_path);
+						return '<img src="' . $photoUrl . '" alt="Lihat QR Code" width="45" height="45" class="rounded-circle border" />';
 					} else {
 						return '-';
 					}
 				})
 				->addColumn('pm_name', function ($row) {
-					if ($row->mp_proof_image && file_exists(public_path($row->mp_proof_image))) {
-						$photoUrl = asset($row->mp_proof_image);
+					if ($row->mp_proof_image && Storage::disk('public')->exists($row->mp_proof_image)) {
+						$photoUrl = asset('storage/' . $row->mp_proof_image);
 						return $row->pm_name . '<a href="' . $photoUrl . '" target="_blank" title="Lihat Bukti Pembayaran">'
 							. ' (Lihat)'
 							. '</a>';
@@ -139,7 +135,7 @@ class C_MembershipPayment
 					';
 					return $dropdown;
 				})
-				->rawColumns(['pl_name', 'm_qrcode_path', 'pm_name', 'mp_status', 'action'])
+				->rawColumns(['m_name', 'm_qrcode_path', 'pm_name', 'mp_status', 'action'])
 				->make(true);
 		}
 
@@ -167,6 +163,8 @@ class C_MembershipPayment
 	 */
 	public function show($idEncrypted)
 	{
+		checkAccess('gym_transaction', 'a_read');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -176,14 +174,7 @@ class C_MembershipPayment
 			]);
 		}
 
-		$data = DB::table('tbl_membership_payments as mp')
-			->select('mp.id', 'mp.mp_payment_date', 'mp.mp_amount', 'mp.mp_status', 'u.name', 'p.pl_name', 'p.pl_type', 'pm.pm_name')
-			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
-			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
-			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-			->where('mp.id', $id)
-			->first();
+		$data = $this->M_MembershipPayment->getDetailDataByid($id);
 
 		if (!$data) {
 			return response()->json([
@@ -205,6 +196,8 @@ class C_MembershipPayment
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('gym_transaction', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -214,14 +207,7 @@ class C_MembershipPayment
 			]);
 		}
 
-		$data = DB::table('tbl_memberships as m')
-			->select('m.id', 'm.user_id', 'mp.payment_method_id', 'm.m_start_date', 'm.m_end_date', 'm.m_remaining_credit', 'm_status', 'u.name', 'p.pl_name', 'pm.pm_name', 'm.plan_id')
-			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-			->leftJoin('tbl_membership_payments as mp', 'm.id', '=', 'mp.membership_id')
-			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
-			->where('m.id', $id)
-			->first();
+		$data = $this->M_MembershipPayment->getDetailDataByid($id);
 
 		if (!$data) {
 			return response()->json([
@@ -243,6 +229,8 @@ class C_MembershipPayment
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('gym_transaction', 'a_update');
+
 		$data = M_MembershipPayment::find($id);
 
 		if (!$data) {
@@ -252,54 +240,17 @@ class C_MembershipPayment
 			]);
 		}
 
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
 
-			$validator = Validator::make($request->all(), [
-				'mp_payment_date' => 'required',
-				'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', // ✅ validasi foto
-			], [
-				'mp_payment_date.required' => 'Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
-			// 🖼️ Handle Foto Baru
-			$photoPath = $data->photo; // default tetap pakai foto lama
 			if ($request->hasFile('photo')) {
-
-				// Hapus foto lama jika ada
-				if ($data->photo && file_exists(public_path($data->photo))) {
-					@unlink(public_path($data->photo));
-				}
-
-				$file = $request->file('photo');
-				$filename = 'payment_' . time() . '.jpg';
-				$path = public_path('uploads/payment/' . $filename);
-
-				if (!file_exists(public_path('uploads/payment'))) {
-					mkdir(public_path('uploads/payment'), 0755, true);
-				}
-
-				// Inisialisasi ImageManager (gunakan GD driver)
-				$manager = new ImageManager(
-					driver: new Driver()
-				);
-
-				// Kompres dan resize gambar
-				$image = $manager->read($file->getRealPath())
-					->resize(800, null, function ($constraint) {
-						$constraint->aspectRatio();
-					})
-					->toJpeg(75)
-					->save($path);
-
-				$photoPath = 'uploads/payment/' . $filename;
+				$photoPath =  uploadSinglePhoto($request->photo, $data->mp_proof_image, 'uploads/payment', 'payment_' . time() . '.jpg');
 			}
 
 			$updateData = [
@@ -343,6 +294,8 @@ class C_MembershipPayment
 	 */
 	public function status($idEncrypted)
 	{
+		checkAccess('gym_transaction', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -374,6 +327,8 @@ class C_MembershipPayment
 	 */
 	public function confirm(Request $request, $id)
 	{
+		checkAccess('gym_transaction', 'a_update');
+
 		try {
 			DB::beginTransaction();
 
@@ -421,23 +376,23 @@ class C_MembershipPayment
 				$fullPath = $qrFolder . '/' . $filename;
 				$relativePath = 'uploads/qrcode/' . $filename;
 
-				// ✅ Set opsi QR dengan benar
+				// ✅ Set opsi QR Code
 				$options = new QROptions([
 					'version'      => 5,
 					'eccLevel'     => QRCode::ECC_H,
 					'scale'        => 6,
 					'outputType'   => QRCode::OUTPUT_IMAGE_PNG,
-					'imageBase64'  => false, // penting agar hasilnya binary, bukan base64 string
+					'imageBase64'  => false,
 				]);
 
-				// ✅ Generate QR code berisi token (contoh: UUID)
+				// ✅ Generate QR Code 
 				$qrcode = new QRCode($options);
 				$imageData = $qrcode->render($token);
 
-				// ✅ Simpan ke file (binary)
+				// ✅ Save To file (binary)
 				file_put_contents($fullPath, $imageData);
 
-				// ✅ Simpan versi base64 untuk preview di web
+				// ✅ Save To file (base64)
 				$base64 = 'data:image/png;base64,' . base64_encode($imageData);
 
 				$dataUpdate['m_qrcode_path']   = $relativePath;
@@ -476,6 +431,16 @@ class C_MembershipPayment
 			'status' => true,
 			'message' => 'QR Code valid.',
 			'member' => $membership,
+		]);
+	}
+
+	private function validationData(Request $request)
+	{
+		return Validator::make($request->all(), [
+			'mp_payment_date' => 'required',
+			'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+		], [
+			'mp_payment_date.required' => 'Must Be Filled.',
 		]);
 	}
 }

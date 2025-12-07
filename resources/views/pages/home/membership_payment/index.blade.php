@@ -26,19 +26,19 @@
         <!-- Modal -->
         <x-modal>
             <div class="col-12">
-                <label class="form-label">Payment Date</label>
+                <label class="form-label fw-bold">Payment Date</label>
                 <input type="date" class="form-control" x-model="form.mp_payment_date">
                 <div class="text-danger" x-text="errors.mp_payment_date"></div>
             </div>
 
             <div class="col-12">
-                <label class="form-label">Note</label>
+                <label class="form-label fw-bold">Note</label>
                 <textarea class="form-control" x-model="form.mp_note" rows="3"></textarea>
                 <div class="text-danger" x-text="errors.mp_note"></div>
             </div>
 
             <div class="col-12">
-                <label class="form-label">Photo</label>
+                <label class="form-label fw-bold">Photo</label>
 
                 <input class="form-control" type="file" x-ref="photoInput" accept="image/*" @change="handlePhotoChange">
 
@@ -90,7 +90,7 @@
 
         <x-status modalId="modalStatus">
             <div class="col-12">
-                <label class="form-label">Status</label>
+                <label class="form-label fw-bold">Status</label>
                 <select class="form-select" x-model="formStatus.mp_status">
                     <option value="">Choose</option>
                     <option value="completed">COMPLETE</option>
