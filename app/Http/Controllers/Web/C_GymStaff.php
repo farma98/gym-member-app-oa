@@ -8,6 +8,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -16,6 +17,7 @@ class C_GymStaff
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_GymStaff = new M_GymStaff();
 	}
 
 	/**
@@ -23,6 +25,8 @@ class C_GymStaff
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_gym_staff', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Staff Data Gym';
@@ -53,8 +57,8 @@ class C_GymStaff
 			return DataTables::of($data)
 				->addIndexColumn()
 				->addColumn('photo', function ($row) {
-					if ($row->photo && file_exists(public_path($row->photo))) {
-						$photoUrl = asset($row->photo);
+					if ($row->photo && Storage::disk('public')->exists($row->photo)) {
+						$photoUrl = asset('storage/' . $row->photo);
 						return '<img src="' . $photoUrl . '" alt="User Photo" width="45" height="45" class="rounded-circle border" />';
 					} else {
 						return '<img src="' . asset('assets/img/default-user.png') . '" alt="No Photo" width="45" height="45" class="rounded-circle border" />';
@@ -120,37 +124,28 @@ class C_GymStaff
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_gym_staff', 'a_create');
+
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
+		// ✅ Check Data Exist By user_id and gym_id
+		$exists = M_GymStaff::where('user_id', $request->user_id)
+			->where('gym_id', $request->gym_id)
+			->exists();
+
+		if ($exists) {
+			return response()->json([
+				'status' => false,
+				'message' => 'This user is already assigned to this gym.'
+			]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'user_id'	=> 'required',
-				'gym_id'	=> 'required',
-				'gs_is_active'	=> 'required',
-			], [
-				'user_id.required' => 'Name Must Be Filled.',
-				'gym_id.required' => 'Gym Must Be Filled.',
-				'gs_is_active.required' => 'Status Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
-			// ✅ Cek apakah kombinasi user_id dan gym_id sudah ada
-			$exists = M_GymStaff::where('user_id', $request->user_id)
-				->where('gym_id', $request->gym_id)
-				->exists();
-
-			if ($exists) {
-				return response()->json([
-					'status' => false,
-					'message' => 'This user is already assigned to this gym.'
-				]);
-			}
 
 			M_GymStaff::create([
 				'user_id' => $request->user_id,
@@ -181,6 +176,8 @@ class C_GymStaff
 	 */
 	public function show($idEncrypted)
 	{
+		checkAccess('md_gym_staff', 'a_read');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -190,14 +187,7 @@ class C_GymStaff
 			]);
 		}
 
-		$data = DB::table('tbl_gym_staffs as gs')
-			->leftJoin('tbl_gyms as g', 'gs.gym_id', '=', 'g.id')
-			->leftJoin('tbl_users as u', 'gs.user_id', '=', 'u.id')
-			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
-			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
-			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
-			->select('gs.*', 'g.g_name', 'u.name', 'r.r_name', 'u.email', 'u.phone', 'u.birth_date', 'u.gender', 'u.address', 'u.province_id', 'u.city_id', 'u.photo', 'u.username', 'p.p_name', 'c.c_name')
-			->where('gs.id', $id)->first();
+		$data = $this->M_GymStaff->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -219,6 +209,8 @@ class C_GymStaff
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('md_gym_staff', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -228,12 +220,7 @@ class C_GymStaff
 			]);
 		}
 
-		$data = DB::table('tbl_gym_staffs as gs')
-			->leftJoin('tbl_gyms as g', 'gs.gym_id', '=', 'g.id')
-			->leftJoin('tbl_users as u', 'gs.user_id', '=', 'u.id')
-			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
-			->select('gs.*', 'g.g_name', 'u.name', 'r.r_name')
-			->where('gs.id', $id)->first();
+		$data = $this->M_GymStaff->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -255,6 +242,8 @@ class C_GymStaff
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('md_gym_staff', 'a_update');
+
 		$data = M_GymStaff::find($id);
 
 		if (!$data) {
@@ -264,37 +253,26 @@ class C_GymStaff
 			]);
 		}
 
+		// ✅ Check Data Exist By user_id and gym_id
+		$exists = M_GymStaff::where('user_id', $request->user_id)
+			->where('gym_id', $request->gym_id)
+			->exists();
+
+		if ($exists) {
+			return response()->json([
+				'status' => false,
+				'message' => 'This user is already assigned to this gym.'
+			]);
+		}
+
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'user_id'	=> 'required',
-				'gym_id'	=> 'required',
-				'gs_is_active'	=> 'required',
-			], [
-				'user_id.required' => 'Name Must Be Filled.',
-				'gym_id.required' => 'Gym Must Be Filled.',
-				'gs_is_active.required' => 'Status Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
-
-			// ✅ Cek apakah kombinasi user_id dan gym_id sudah ada
-			$exists = M_GymStaff::where('user_id', $request->user_id)
-				->where('gym_id', $request->gym_id)
-				->exists();
-
-			if ($exists) {
-				return response()->json([
-					'status' => false,
-					'message' => 'This user is already assigned to this gym.'
-				]);
-			}
 
 			$data->update([
 				'user_id' => $request->user_id,
@@ -324,6 +302,8 @@ class C_GymStaff
 	 */
 	public function destroy($id)
 	{
+		checkAccess('md_gym_staff', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -357,5 +337,18 @@ class C_GymStaff
 				'error' => $e->getMessage()
 			]);
 		}
+	}
+
+	private function validationData(Request $request)
+	{
+		return  Validator::make($request->all(), [
+			'user_id'	=> 'required',
+			'gym_id'	=> 'required',
+			'gs_is_active'	=> 'required',
+		], [
+			'user_id.required' => 'Name Must Be Filled.',
+			'gym_id.required' => 'Gym Must Be Filled.',
+			'gs_is_active.required' => 'Status Must Be Filled.',
+		]);
 	}
 }

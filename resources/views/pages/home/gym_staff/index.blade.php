@@ -39,7 +39,7 @@
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" id="flexSwitchCheckChecked" x-model="form.gs_is_active"
                         :checked="form.gs_is_active == 1" @change="form.gs_is_active = $event.target.checked ? 1 : 0">
-                    <label class="form-check-label" for="flexSwitchCheckChecked">Status</label>
+                    <label class="form-check-label fw-bold" for="flexSwitchCheckChecked">Status</label>
                 </div>
             </div>
 

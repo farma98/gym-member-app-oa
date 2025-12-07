@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class M_GymStaff extends Model
 {
@@ -59,5 +60,17 @@ class M_GymStaff extends Model
 	public function updater()
 	{
 		return $this->belongsTo(M_User::class, 'updated_by');
+	}
+
+	public function getDetailDataById($id)
+	{
+		return DB::table('tbl_gym_staffs as gs')
+			->leftJoin('tbl_gyms as g', 'gs.gym_id', '=', 'g.id')
+			->leftJoin('tbl_users as u', 'gs.user_id', '=', 'u.id')
+			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
+			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
+			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
+			->select('gs.*', 'g.g_name', 'u.name', 'r.r_name', 'u.email', 'u.phone', 'u.birth_date', 'u.gender', 'u.address', 'u.province_id', 'u.city_id', 'u.photo', 'u.username', 'p.p_name', 'c.c_name')
+			->where('gs.id', $id)->first();
 	}
 }
