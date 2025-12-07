@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Models\M_PlanGym;
-use App\Models\M_ProfitSharing;
+use App\Models\M_ProfitGym;
 use Carbon\Carbon;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
@@ -17,6 +17,7 @@ class C_PlanGym
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_PlanGym = new M_PlanGym();
 	}
 
 	/**
@@ -24,6 +25,8 @@ class C_PlanGym
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_package_gym', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Gym Data Package';
@@ -43,12 +46,7 @@ class C_PlanGym
 			$start = $pagination['start'];
 			$length = $pagination['length'];
 			$page = $pagination['page'];
-			$data = DB::table('tbl_plan_gyms as pg')
-				->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
-				->leftJoin('tbl_plans as p', 'pg.plan_id', '=', 'p.id')
-				->select('pg.*', 'g.g_name', 'p.pl_name')
-				->orderBy('pg.created_at', 'desc')
-				->get();
+			$data = $this->M_PlanGym->getAllData();
 
 			return DataTables::of($data)
 				->addIndexColumn()
@@ -57,6 +55,13 @@ class C_PlanGym
 						return '<span class="badge bg-label-success">ACTIVE</span>';
 					} else {
 						return '<span class="badge bg-label-danger">INACTIVE</span>';
+					}
+				})
+				->addColumn('pl_type', function ($row) {
+					if ($row->pl_type == 'credit') {
+						return '<span class="badge bg-label-danger">CREDIT</span>';
+					} else {
+						return '<span class="badge bg-label-warning">DURATION</span>';
 					}
 				})
 				->addColumn('action', function ($row) {
@@ -96,7 +101,7 @@ class C_PlanGym
 					';
 					return $dropdown;
 				})
-				->rawColumns(['pg_is_active', 'action'])
+				->rawColumns(['pl_type', 'pg_is_active', 'action'])
 				->make(true);
 		}
 
@@ -116,6 +121,8 @@ class C_PlanGym
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_package_gym', 'a_update');
+
 		$check = M_PlanGym::where('plan_id', $request->plan_id)->where('gym_id', $request->gym_id)->first();
 
 		if ($check) {
@@ -125,25 +132,14 @@ class C_PlanGym
 			]);
 		}
 
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'plan_id'	=> 'required',
-				'gym_id'	=> 'required',
-				'pg_is_active'	=> 'required',
-			], [
-				'plan_id.required' => 'Plan Must Be Filled.',
-				'gym_id.required' => 'Gym Must Be Filled.',
-				'pg_is_active.required' => 'Status Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			$data = M_PlanGym::create([
 				'plan_id' => $request->plan_id,
@@ -154,7 +150,7 @@ class C_PlanGym
 				'updated_at' => null,
 			]);
 
-			M_ProfitSharing::create([
+			M_ProfitGym::create([
 				'plan_gym_id' => $data->id,
 				'ps_app_percentage' => $request->ps_app_percentage ?? 0,
 				'ps_app_flat_fee' => $request->ps_app_flat_fee ?? 0,
@@ -186,6 +182,8 @@ class C_PlanGym
 	 */
 	public function show($idEncrypted)
 	{
+		checkAccess('md_package_gym', 'a_read');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -195,11 +193,7 @@ class C_PlanGym
 			]);
 		}
 
-		$data = DB::table('tbl_plan_gyms as pg')
-			->leftJoin('tbl_plans as pl', 'pg.plan_id', '=', 'pl.id')
-			->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
-			->select('pg.*', 'g.g_name', 'pl.*')
-			->where('pg.id', $id)->first();
+		$data = $this->M_PlanGym->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -220,6 +214,8 @@ class C_PlanGym
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('md_package_gym', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -229,11 +225,7 @@ class C_PlanGym
 			]);
 		}
 
-		$data = DB::table('tbl_plan_gyms as pg')
-			->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
-			->leftJoin('tbl_plans as pl', 'pg.plan_id', '=', 'pl.id')
-			->select('pg.*', 'g.g_name', 'pl.pl_name')
-			->where('pg.id', $id)->first();
+		$data = $this->M_PlanGym->getDetailDataById($id);
 
 		if (!$data) {
 			return response()->json([
@@ -255,6 +247,8 @@ class C_PlanGym
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('md_package_gym', 'a_update');
+
 		$data = M_PlanGym::find($id);
 
 		if (!$data) {
@@ -266,23 +260,6 @@ class C_PlanGym
 
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'plan_id'	=> 'required',
-				'gym_id'	=> 'required',
-				'pg_is_active'	=> 'required',
-			], [
-				'plan_id.required' => 'Plan Must Be Filled.',
-				'gym_id.required' => 'Gym Must Be Filled.',
-				'pg_is_active.required' => 'Status Must Be Filled.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			$data->update([
 				'plan_id' => $request->plan_id,
@@ -312,6 +289,8 @@ class C_PlanGym
 	 */
 	public function destroy($id)
 	{
+		checkAccess('md_package_gym', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -345,5 +324,18 @@ class C_PlanGym
 				'error' => $e->getMessage()
 			]);
 		}
+	}
+
+	private function validationData(Request $request)
+	{
+		Validator::make($request->all(), [
+			'plan_id'	=> 'required',
+			'gym_id'	=> 'required',
+			'pg_is_active'	=> 'required',
+		], [
+			'plan_id.required' => 'Plan Must Be Filled.',
+			'gym_id.required' => 'Gym Must Be Filled.',
+			'pg_is_active.required' => 'Status Must Be Filled.',
+		]);
 	}
 }

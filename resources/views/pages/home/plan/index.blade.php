@@ -26,13 +26,13 @@
         <!-- Modal -->
         <x-modal>
             <div class="col-6">
-                <label class="form-label">Name</label>
+                <label class="form-label fw-bold">Name</label>
                 <input type="text" class="form-control" placeholder="Lite" x-model="form.pl_name">
                 <div class="text-danger" x-text="errors.pl_name"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Type</label>
+                <label class="form-label fw-bold">Type</label>
                 <select class="form-select" x-model="form.pl_type"
                     @change="
             if (form.pl_type === 'credit') {
@@ -50,21 +50,21 @@
             </div>
 
             <div class="col-12">
-                <label class="form-label">Description</label>
+                <label class="form-label fw-bold">Description</label>
                 <textarea class="form-control" x-model="form.pl_description" rows="3"></textarea>
                 <div class="text-danger" x-text="errors.pl_description"></div>
             </div>
 
             <!-- Credit Amount (muncul hanya kalau type == 'credit') -->
             <div class="col-6" x-show="form.pl_type === 'credit'" x-transition>
-                <label class="form-label">Credit Amount</label>
+                <label class="form-label fw-bold">Credit Amount</label>
                 <input type="number" class="form-control" x-model="form.pl_credit_amount">
                 <div class="text-danger" x-text="errors.pl_credit_amount"></div>
             </div>
 
             <!-- Duration (muncul hanya kalau type == 'duration') -->
             <div class="col-6" x-show="form.pl_type === 'duration'" x-transition>
-                <label class="form-label">Duration (month)</label>
+                <label class="form-label fw-bold">Duration (month)</label>
                 <select class="form-select" x-model="form.pl_duration_month">
                     <option value="" disabled selected>Pilih Durasi</option>
                     <option value="1">1 Month</option>
@@ -76,13 +76,13 @@
             </div>
 
             <div class="col-6" x-show="form.pl_type === 'credit'" x-transition>
-                <label class="form-label">Valid Day</label>
+                <label class="form-label fw-bold">Valid Day</label>
                 <input type="number" class="form-control" x-model="form.pl_valid_day">
                 <div class="text-danger" x-text="errors.pl_valid_day"></div>
             </div>
 
             <div class="col-6">
-                <label class="form-label">Price</label>
+                <label class="form-label fw-bold">Price</label>
                 <input type="number" class="form-control" x-model="form.pl_price">
                 <div class="text-danger" x-text="errors.pl_price"></div>
             </div>
@@ -91,7 +91,7 @@
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" id="flexSwitchCheckChecked" x-model="form.pl_is_active"
                         :checked="form.pl_is_active == 1" @change="form.pl_is_active = $event.target.checked ? 1 : 0">
-                    <label class="form-check-label" for="flexSwitchCheckChecked">Status</label>
+                    <label class="form-check-label fw-bold" for="flexSwitchCheckChecked">Status</label>
                 </div>
             </div>
         </x-modal>
