@@ -8,7 +8,7 @@
                     class="img-fluid authentication-cover-img" data-app-light-img="pages/login-light.png"
                     data-app-dark-img="pages/login-dark.png" />
                 <div class="mx-auto">
-                    <h3>Discover the powerful admin template 🥳</h3>
+                    <h3>Let's Get Started To Gym 🥳</h3>
                     <p>
                         Perfectly suited for all level of developers which helps you to <br />
                         kick start your next big projects & Applications.

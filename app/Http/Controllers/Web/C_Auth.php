@@ -191,6 +191,23 @@ class C_Auth
 						'expired_at' => $now->copy()->addMinutes(15)
 					]);
 
+					// 🔵 Remember Me 30 Days
+					if ($request->remember) {
+						$rememberToken = Str::random(60);
+
+						// simpan ke database
+						DB::table('tbl_users')->where('email', $user->email)->update([
+							'remember_token' => $rememberToken
+						]);
+
+						// simpan ke cookie selama 30 hari
+						cookie()->queue(
+							'remember_me_token',   // key
+							$rememberToken,        // value
+							43200                  // minutes (30 days)
+						);
+					}
+
 					Session::put('user', $user);
 					Session::put('session_token', $sessionToken);
 					Session::put('last_activity_time', time());
@@ -213,8 +230,6 @@ class C_Auth
 			]);
 		}
 	}
-
-
 	public function logout(Request $request)
 	{
 		// Get user dan session token dari session
