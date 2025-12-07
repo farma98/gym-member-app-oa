@@ -22,19 +22,19 @@
         <!-- Modal -->
         <x-modal>
             <div class="col-12">
-                <label class="form-label">Role Name</label>
+                <label class="form-label fw-bold">Role Name</label>
                 <input type="text" class="form-control" placeholder="Applicator" x-model="form.r_name">
                 <div class="text-danger" x-text="errors.r_name"></div>
             </div>
 
             <div class="col-12">
-                <label class="form-label">Role Level</label>
+                <label class="form-label fw-bold">Role Level</label>
                 <input type="number" class="form-control" placeholder="1" x-model.number="form.r_level">
                 <div class="text-danger" x-text="errors.r_level"></div>
             </div>
 
             <div class="col-12">
-                <label class="form-label">Role Description</label>
+                <label class="form-label fw-bold">Role Description</label>
                 <input type="text" class="form-control" placeholder="Description" x-model="form.r_description">
                 <div class="text-danger" x-text="errors.r_description"></div>
             </div>

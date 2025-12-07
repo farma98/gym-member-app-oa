@@ -17,6 +17,7 @@ class C_Role
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_Role = new M_Role();
 	}
 
 	/**
@@ -24,6 +25,8 @@ class C_Role
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_management_role', 'a_read');
+
 		$user = $this->user;
 		$data['level'] = DB::table('tbl_roles')->max('r_level');
 
@@ -79,7 +82,10 @@ class C_Role
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_management_role', 'a_create');
+
 		$existingRole = M_Role::where('r_level', $request->r_level)->first();
+
 		if ($existingRole) {
 			return response()->json([
 				'status' => false,
@@ -87,26 +93,14 @@ class C_Role
 			]);
 		}
 
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'r_name'  => 'required|unique:tbl_roles,r_name|regex:/^[\w\s.,\-()]+$/u',
-				'r_level' => 'required|unique:tbl_roles,r_level',
-			], [
-				'r_name.required' => 'Role Name Must Be Filled.',
-				'r_name.unique'   => 'Role Name Cannot Be The Same.',
-				'r_name.regex'    => 'Role Name Contains Invalid Characters.',
-				'r_level.required' => 'Role Level Must Be Filled.',
-				'r_level.unique'  => 'Role Level Cannot Be The Same.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors(),
-				]);
-			}
 
 			$role = M_Role::create([
 				'r_name'    => $request->r_name,
@@ -165,6 +159,8 @@ class C_Role
 	 */
 	public function edit($id)
 	{
+		checkAccess('md_management_role', 'a_update');
+
 		$user = $this->user;
 
 		try {
@@ -204,6 +200,8 @@ class C_Role
 	 */
 	public function destroy($id)
 	{
+		checkAccess('md_management_role', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -268,6 +266,8 @@ class C_Role
 
 	public function getListAccess(Request $request, $id)
 	{
+		checkAccess('md_management_role', 'a_update');
+
 		$pagination = getDatatablePagination($request);
 		if ($pagination instanceof \Illuminate\Http\JsonResponse) {
 			return $pagination; // if limit exceeds maxLength
@@ -306,6 +306,8 @@ class C_Role
 
 	public function storeAccess(Request $request)
 	{
+		checkAccess('md_management_role', 'a_update');
+
 		$validated = $request->validate([
 			'id'           => 'required|integer',
 			'data_target'  => 'required|string',
@@ -356,57 +358,68 @@ class C_Role
 
 	public function storeAccessAll(Request $request)
 	{
-		$id = $request->input('id');
-		$data_target = $request->input('data_target');
-		$data_access = [];
+		checkAccess('md_management_role', 'a_update');
 
-		$data = M_Access::where('id', $id)->first();
+		try {
+			$id = $request->id;
+			$data_target = $request->data_target;
 
-		if ($data_target == 'check_all') {
-			$data_access['a_menu'] = ($data->a_menu == '1' || $data->a_menu == '0') ? 1 : $data->a_menu;
-			$data_access['a_read'] = ($data->a_read == '1' || $data->a_read == '0') ? 1 : $data->a_read;
-			$data_access['a_create'] = ($data->a_create == '1' || $data->a_create == '0') ? 1 : $data->a_create;
-			$data_access['a_update'] = ($data->a_update == '1' || $data->a_update == '0') ? 1 : $data->a_update;
-			$data_access['a_delete'] = ($data->a_delete == '1' || $data->a_delete == '0') ? 1 : $data->a_delete;
-			$data_access['a_approve'] = ($data->a_approve == '1' || $data->a_approve == '0') ? 1 : $data->a_approve;
-		}
+			if (in_array($data_target, ['check_all', 'checkall', 'all', '1'])) {
+				$data_access = [
+					'a_menu'    => 1,
+					'a_read'    => 1,
+					'a_create'  => 1,
+					'a_update'  => 1,
+					'a_delete'  => 1,
+					'a_approve' => 1,
+				];
+			} elseif (in_array($data_target, ['clear_all', 'clearall', 'none', '0'])) {
+				$data_access = [
+					'a_menu'    => 0,
+					'a_read'    => 0,
+					'a_create'  => 0,
+					'a_update'  => 0,
+					'a_delete'  => 0,
+					'a_approve' => 0,
+				];
+			} else {
+				return response()->json([
+					'status' => false,
+					'message' => "Invalid action: $data_target",
+				], 400);
+			}
 
-		if ($data_target == 'clear_all') {
-			$data_access['a_menu'] = ($data->a_menu == '1' || $data->a_menu == '0') ? 0 : $data->a_menu;
-			$data_access['a_read'] = ($data->a_read == '1' || $data->a_read == '0') ? 0 : $data->a_read;
-			$data_access['a_create'] = ($data->a_create == '1' || $data->a_create == '0') ? 0 : $data->a_create;
-			$data_access['a_update'] = ($data->a_update == '1' || $data->a_update == '0') ? 0 : $data->a_update;
-			$data_access['a_delete'] = ($data->a_delete == '1' || $data->a_delete == '0') ? 0 : $data->a_delete;
-			$data_access['a_approve'] = ($data->a_approve == '1' || $data->a_approve == '0') ? 0 : $data->a_approve;
-		}
+			M_Access::where('id', $id)->update($data_access);
 
-		$update = M_Access::where('id', $id)
-			->update($data_access);
-
-		if ($update) {
 			return response()->json([
 				'status' => true,
-				'message' => "Data has been update successfully."
-			], 200);
-		} else {
+				'message' => "All permissions updated successfully."
+			]);
+		} catch (\Throwable $e) {
 			return response()->json([
 				'status' => false,
-				'message' => "Failed to update data.",
+				'message' => 'Failed to update data. Maybe no changes were made or role_id mismatch.',
+				'error' => $e->getMessage()
 			]);
 		}
 	}
 
-	public function select(Request $request)
+	public function selectAll(Request $request)
 	{
-		$term = $request->input('term', $request->input('name', ''));
+		return response()->json(['results' => $this->M_Role->selectAll($request->term)]);
+	}
 
-		$results = M_Role::where('r_name', 'LIKE', '%' . $term . '%')
-			->select('id', 'r_name as text') // ✅ ubah key jadi 'text'
-			->where('id', '!=', 1)
-			->orderBy('r_name')
-			->limit(20)
-			->get();
-
-		return response()->json(['results' => $results]);
+	private function validationData(Request $request)
+	{
+		return Validator::make($request->all(), [
+			'r_name'  => 'required|unique:tbl_roles,r_name|regex:/^[\w\s.,\-()]+$/u',
+			'r_level' => 'required|unique:tbl_roles,r_level',
+		], [
+			'r_name.required' => 'Role Name Must Be Filled.',
+			'r_name.unique'   => 'Role Name Cannot Be The Same.',
+			'r_name.regex'    => 'Role Name Contains Invalid Characters.',
+			'r_level.required' => 'Role Level Must Be Filled.',
+			'r_level.unique'  => 'Role Level Cannot Be The Same.',
+		]);
 	}
 }

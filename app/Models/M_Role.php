@@ -47,4 +47,14 @@ class M_Role extends Model
 	{
 		return $this->hasMany(M_User::class, 'role_id');
 	}
+
+	public function selectAll($term)
+	{
+		return  M_Role::where('r_name', 'LIKE', '%' . $term . '%')
+			->select('id', 'r_name as text')
+			->where('id', '!=', 1)
+			->orderBy('r_name')
+			->limit(20)
+			->get();
+	}
 }
