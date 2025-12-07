@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class M_PlanGym extends Model
 {
@@ -54,5 +55,24 @@ class M_PlanGym extends Model
 	public function updater()
 	{
 		return $this->belongsTo(M_User::class, 'updated_by');
+	}
+
+	public function getAllData()
+	{
+		return DB::table('tbl_plan_gyms as pg')
+			->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
+			->leftJoin('tbl_plans as p', 'pg.plan_id', '=', 'p.id')
+			->select('pg.*', 'g.g_name', 'p.pl_name', 'p.pl_type')
+			->orderBy('pg.created_at', 'desc')
+			->get();
+	}
+
+	public function getDetailDataById($id)
+	{
+		return DB::table('tbl_plan_gyms as pg')
+			->leftJoin('tbl_plans as pl', 'pg.plan_id', '=', 'pl.id')
+			->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
+			->select('pg.*', 'g.g_name', 'pl.*')
+			->where('pg.id', $id)->first();
 	}
 }
