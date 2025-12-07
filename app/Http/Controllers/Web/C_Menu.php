@@ -16,6 +16,7 @@ class C_Menu
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
+		$this->M_Menu  = new M_Menu();
 	}
 
 	/**
@@ -114,27 +115,14 @@ class C_Menu
 	 */
 	public function store(Request $request)
 	{
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'a_name' => 'required|unique:tbl_menus,a_name|regex:/^[\w\s.,\-()]+$/u',
-				'a_link' => 'required|unique:tbl_menus,a_link|regex:/^[A-Za-z0-9\/._-]+$/u',
-			], [
-				'a_name.required' => 'Access Menu Name Must Be Filled.',
-				'a_name.unique' => 'Access Menu Name Cannot Be The Same.',
-				'a_name.regex' => 'Access Menu Name Contains Invalid Characters.',
-				'a_link.required' => 'Access Menu Link Must Be Filled.',
-				'a_link.unique' => 'Access Menu Link Cannot Be the Same.',
-				'a_link.regex' => 'Access Menu Link Contains Invalid Characters.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			$data = M_Menu::create([
 				'a_name' => $request->a_name,
@@ -242,27 +230,14 @@ class C_Menu
 			]);
 		}
 
+		$validator = $this->validationData($request, $id);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
 		try {
 			DB::beginTransaction();
-
-			$validator = Validator::make($request->all(), [
-				'a_name' => 'required|regex:/^[\w\s.,\-()]+$/u|unique:tbl_menus,a_name,' . $data->id,
-				'a_link' => 'required|regex:/^[A-Za-z0-9\/._-]+$/u|unique:tbl_menus,a_link,' . $data->id,
-			], [
-				'a_name.required' => 'Access Menu Name Must Be Filled.',
-				'a_name.unique' => 'Access Menu Name Cannot Be The Same.',
-				'a_name.regex' => 'Access Menu Name Contains Invalid Characters.',
-				'a_link.required' => 'Access Menu Link Must Be Filled.',
-				'a_link.unique' => 'Access Menu Link Cannot Be The Same.',
-				'a_link.regex' => 'Access Menu Link Contains Invalid Characters.',
-			]);
-
-			if ($validator->fails()) {
-				return response()->json([
-					'status' => false,
-					'errors' => $validator->errors()
-				]);
-			}
 
 			$data->update([
 				'a_name'       => $request->a_name,
@@ -280,7 +255,7 @@ class C_Menu
 			$roles = DB::table('tbl_roles')->where('id', '!=', 1)->pluck('id');
 
 			if ($roles->isNotEmpty()) {
-				DB::table('tbl_access')
+				DB::table('tbl_accesses')
 					->where('menu_id', $data->id)
 					->whereIn('role_id', $roles)
 					->update([
@@ -303,7 +278,7 @@ class C_Menu
 			DB::rollBack();
 			return response()->json([
 				'status' => false,
-				'message' => "Failed to update data",
+				'message' => 'Failed To Update Data',
 				'error' => $e->getMessage()
 			]);
 		}
@@ -348,5 +323,22 @@ class C_Menu
 				'error' => $e->getMessage()
 			]);
 		}
+	}
+
+	private function validationData(Request $request, $id = null)
+	{
+		$unique = $id ? ",$id" : '';
+
+		return Validator::make($request->all(), [
+			'a_name' => "required|regex:/^[\w\s.,\-()]+$/u|unique:tbl_menus,a_name$unique",
+			'a_link' => "required|regex:/^[A-Za-z0-9\/._-]+$/u|unique:tbl_menus,a_link$unique",
+		], [
+			'a_name.required' => 'Access Menu Name Must Be Filled.',
+			'a_name.unique' => 'Access Menu Name Cannot Be The Same.',
+			'a_name.regex' => 'Access Menu Name Contains Invalid Characters.',
+			'a_link.required' => 'Access Menu Link Must Be Filled.',
+			'a_link.unique' => 'Access Menu Link Cannot Be the Same.',
+			'a_link.regex' => 'Access Menu Link Contains Invalid Characters.',
+		]);
 	}
 }

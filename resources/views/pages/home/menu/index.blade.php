@@ -26,13 +26,13 @@
         <!-- Modal -->
         <x-modal>
             <div class="col-12">
-                <label class="form-label">Access Name</label>
+                <label class="form-label fw-bold">Access Name</label>
                 <input type="text" class="form-control" placeholder="Dashboard" x-model="form.a_name">
                 <div class="text-danger" x-text="errors.a_name"></div>
             </div>
 
             <div class="col-12">
-                <label class="form-label">Access Link</label>
+                <label class="form-label fw-bold">Access Link</label>
                 <input type="text" class="form-control" placeholder="dashboard" x-model="form.a_link">
                 <div class="form-text">Only letters and the "_" sign are allowed!</div>
                 <div class="text-danger" x-text="errors.a_link"></div>
