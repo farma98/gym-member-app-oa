@@ -19,7 +19,7 @@ class M_ProfitTransaction extends Model
 	protected $fillable = [
 		'gym_id',
 		'membership_payment_id',
-		'tp_profit_sharing_id',
+		'tp_profit_gym_id',
 		'tp_app_amount',
 		'tp_gym_amount',
 		'tp_total_amount',
@@ -55,11 +55,11 @@ class M_ProfitTransaction extends Model
 	}
 
 	/**
-	 * Relasi ke Profit Sharing
+	 * Relasi ke Profit Gym
 	 */
-	public function profitSharing()
+	public function profitGym()
 	{
-		return $this->belongsTo(M_ProfitSharing::class, 'profit_sharing_id');
+		return $this->belongsTo(M_ProfitGym::class, 'profit_gym_id');
 	}
 
 	/**
