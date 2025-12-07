@@ -18,6 +18,8 @@ class C_Profile
 	 */
 	public function index()
 	{
+		checkAccess('profile', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Profile Data';
