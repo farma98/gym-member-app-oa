@@ -78,7 +78,20 @@
                 <!--/ About User -->
             </div>
             <div class="col-xl-8 col-lg-7 col-md-7">
-
+                <x-datatable :title="$data['title']" table-id="datatable">
+                    <x-slot name="thead">
+                        <tr>
+                            <th>No</th>
+                            <th>Plan</th>
+                            <th>Start Date</th>
+                            <th>End Date</th>
+                            <th>Credit</th>
+                            <th>Duration</th>
+                            <th>Status</th>
+                            <th>Option</th>
+                        </tr>
+                    </x-slot>
+                </x-datatable>
             </div>
         </div>
         <!--/ User Profile Content -->
