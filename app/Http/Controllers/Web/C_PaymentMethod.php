@@ -194,7 +194,7 @@ class C_PaymentMethod
 		try {
 			DB::beginTransaction();
 
-			// 🔥 ambil data sebelum update
+			// 🔥 take data before updating
 			$before = $data->toArray();
 
 			$data->update([
@@ -206,7 +206,7 @@ class C_PaymentMethod
 				'updated_at' => Carbon::now(),
 			]);
 
-			// 🔥 ambil data setelah update
+			// 🔥 retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -258,7 +258,7 @@ class C_PaymentMethod
 		try {
 			DB::beginTransaction();
 
-			// simpan data lama sebelum dihapus
+			// save old data before deleting it
 			$oldData = $data->toArray();
 
 			saveLogActivity(
