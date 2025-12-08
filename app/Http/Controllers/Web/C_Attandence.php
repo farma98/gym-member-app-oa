@@ -200,7 +200,7 @@ class C_Attandence
 
 			$atCheckIn = Carbon::today()->setTimeFromTimeString($request->at_check_in);
 
-			M_Attandence::create([
+			$data = M_Attandence::create([
 				'membership_id' => $request->membership_id,
 				'gym_id' => $request->gym_id,
 				'at_check_in' => $atCheckIn,
@@ -209,6 +209,8 @@ class C_Attandence
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
+
+			saveLogActivity($request->user()->id, 'Add', 'Attandence Data', "Add Attandence:\n" . json_encode($data, JSON_PRETTY_PRINT));
 
 			DB::commit();
 			return response()->json([
@@ -315,6 +317,9 @@ class C_Attandence
 		try {
 			DB::beginTransaction();
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$atCheckIn = Carbon::today()->setTimeFromTimeString($request->at_check_in);
 
 			$data->update([
@@ -324,6 +329,18 @@ class C_Attandence
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Attandence Data',
+				"Update Attandence ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
@@ -362,11 +379,26 @@ class C_Attandence
 		try {
 			DB::beginTransaction();
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$data->update([
 				'at_check_out' => Carbon::now(),
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Attandence Data',
+				"Update Attandence ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
@@ -386,7 +418,7 @@ class C_Attandence
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('gym_attandence', 'a_delete');
 
@@ -407,6 +439,16 @@ class C_Attandence
 
 		try {
 			DB::beginTransaction();
+
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Attandence Data',
+				"Delete Attandence:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			$data->delete();
 
