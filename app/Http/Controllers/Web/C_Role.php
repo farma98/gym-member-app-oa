@@ -102,7 +102,7 @@ class C_Role
 		try {
 			DB::beginTransaction();
 
-			$role = M_Role::create([
+			$data = M_Role::create([
 				'r_name'    => $request->r_name,
 				'r_level'   => $request->r_level,
 				'r_description'   => $request->r_description,
@@ -111,12 +111,14 @@ class C_Role
 				'updated_at' => null,
 			]);
 
+			saveLogActivity($request->user()->id, 'Add', 'Role Data', "Add Role:\n" . json_encode($data, JSON_PRETTY_PRINT));
+
 			$accessItems = $this->_getAccessItem();
 
-			$accessItemRole = collect($accessItems)->map(function ($item) use ($role, $request) {
+			$accessItemRole = collect($accessItems)->map(function ($item) use ($data, $request) {
 				return [
 					'menu_id' 		   => $item->id,
-					'role_id'          => $role->id,
+					'role_id'          => $data->id,
 					'a_menu'           => $item->a_menu,
 					'a_read'           => $item->a_read,
 					'a_create'         => $item->a_create,
@@ -198,7 +200,7 @@ class C_Role
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('md_management_role', 'a_delete');
 
@@ -208,9 +210,9 @@ class C_Role
 			abort(404);
 		}
 
-		$role = M_Role::find($id);
+		$data = M_Role::find($id);
 
-		if (!$role) {
+		if (!$data) {
 			return response()->json([
 				'status' => false,
 				'message' => 'Forbidden, Data not found!',
@@ -231,7 +233,17 @@ class C_Role
 
 			DB::table('tbl_accesses')->where('role_id', $id)->delete();
 
-			$role->delete();
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Role Data',
+				"Delete Role:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
+
+			$data->delete();
 
 			DB::commit();
 
