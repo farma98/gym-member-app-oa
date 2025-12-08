@@ -146,7 +146,7 @@ class C_Plan
 		try {
 			DB::beginTransaction();
 
-			M_Plan::create([
+			$data = M_Plan::create([
 				'pl_name' => $request->pl_name,
 				'pl_type' => $request->pl_type,
 				'pl_credit_amount' => $request->pl_type == 'credit' ? $request->pl_credit_amount : null,
@@ -159,6 +159,8 @@ class C_Plan
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
+
+			saveLogActivity($request->user()->id, 'Add', 'Plan Data', "Add Plan:\n" . json_encode($data, JSON_PRETTY_PRINT));
 
 			DB::commit();
 			return response()->json([
@@ -272,6 +274,9 @@ class C_Plan
 				]);
 			}
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$data->update([
 				'pl_name' => $request->pl_name,
 				'pl_type' => $request->pl_type,
@@ -284,6 +289,18 @@ class C_Plan
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Plan Data',
+				"Update Plan ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
@@ -303,7 +320,7 @@ class C_Plan
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('md_package_plan', 'a_delete');
 
@@ -324,6 +341,16 @@ class C_Plan
 
 		try {
 			DB::beginTransaction();
+
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Plan Data',
+				"Delete Plan:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			$data->delete();
 
