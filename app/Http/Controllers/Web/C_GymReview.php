@@ -131,10 +131,22 @@ class C_GymReview
 			return response()->json(['status' => false, 'errors' => $validator->errors()]);
 		}
 
+		// ✅ Check Data 
+		$existsDay = M_GymReview::where('membership_id', $request->membership_id)
+			->where('gym_id', $request->gym_id)
+			->exists();
+
+		if ($existsDay) {
+			return response()->json([
+				'status' => false,
+				'message' => 'This user is already reviewed gym on this membership.'
+			]);
+		}
+
 		try {
 			DB::beginTransaction();
 
-			$review = M_GymReview::create([
+			$data = M_GymReview::create([
 				'membership_id' => $request->membership_id,
 				'gym_id' => $request->gym_id,
 				'gr_review' => $request->gr_review,
@@ -145,12 +157,14 @@ class C_GymReview
 				'updated_at' => null,
 			]);
 
+			saveLogActivity($request->user()->id, 'Add', 'Gym Review Data', "Add Gym Review:\n" . json_encode($data, JSON_PRETTY_PRINT));
+
 			// Upload multiple slide photos
 			if ($request->hasFile('slide_photos')) {
 				uploadMultipleImages(
 					modelClass: M_GymReviewPhoto::class,
 					foreignKey: 'gym_review_id',
-					foreignId: $review->id,
+					foreignId: $data->id,
 					files: $request->file('slide_photos'),
 					photoField: 'grp_photo',
 					folderPath: 'uploads/review',
@@ -266,6 +280,9 @@ class C_GymReview
 		try {
 			DB::beginTransaction();
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$data->update([
 				'membership_id' => $request->membership_id,
 				'gym_id' => $request->gym_id,
@@ -275,6 +292,18 @@ class C_GymReview
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Gym Review Data',
+				"Update Gym Review ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			// Upload multiple slide photos
 			if ($request->hasFile('slide_photos')) {
@@ -307,7 +336,7 @@ class C_GymReview
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('gym_review', 'a_delete');
 
@@ -329,6 +358,16 @@ class C_GymReview
 
 		try {
 			DB::beginTransaction();
+
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Gym Review Data',
+				"Delete Gym Review:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			// Delete Photo if exists
 			deleteMultiplePhotos($photos, 'grp_photo');
