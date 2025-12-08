@@ -249,6 +249,9 @@ class C_MembershipPayment
 		try {
 			DB::beginTransaction();
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			if ($request->hasFile('photo')) {
 				$photoPath =  uploadSinglePhoto($request->photo, $data->mp_proof_image, 'uploads/payment', 'payment_' . time() . '.jpg');
 			}
@@ -265,6 +268,18 @@ class C_MembershipPayment
 			}
 
 			$data->update($updateData);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Membership Payment Data',
+				"Update Membership Payment ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
