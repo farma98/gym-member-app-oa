@@ -93,6 +93,17 @@ class M_Membership extends Model
 			->orderBy('m.created_at', 'desc')->get();
 	}
 
+	public function getDataByUserId($id)
+	{
+		return DB::table('tbl_memberships as m')
+			->select('m.id', 'm.m_start_date', 'm.m_end_date', 'm.m_remaining_credit', 'm.m_remaining_duration', 'm_status', 'u.name', 'm.m_name', 'm.m_type', 'mp.mp_payment_date')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
+			->leftJoin('tbl_membership_payments as mp', 'm.id', '=', 'mp.membership_id')
+			->where('m.user_id', $id)
+			->orderBy('m.created_at', 'desc')->get();
+	}
+
 	public function getDetailDataById($id)
 	{
 		return DB::table('tbl_memberships as m')

@@ -199,7 +199,9 @@ class C_Membership
 				'updated_at' => null,
 			]);
 
-			M_MembershipPayment::create([
+			saveLogActivity($request->user()->id, 'Add', 'Membership Data', "Add Membership:\n" . json_encode($data, JSON_PRETTY_PRINT));
+
+			$data = M_MembershipPayment::create([
 				'membership_id' => $data->id,
 				'payment_method_id' => $request->payment_method_id,
 				'mp_amount' => $plan->pl_price,
@@ -209,6 +211,8 @@ class C_Membership
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
+
+			saveLogActivity($request->user()->id, 'Add', 'Membership Payment Data', "Add Membership Payment:\n" . json_encode($data, JSON_PRETTY_PRINT));
 
 			DB::commit();
 			return response()->json([
@@ -318,6 +322,9 @@ class C_Membership
 			$plan = M_Plan::find($request->plan_id);
 			$paymentMethod = M_PaymentMethod::find($request->payment_method_id);
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$data->update([
 				'user_id' => $request->user_id,
 				'plan_id' => $request->plan_id,
@@ -331,7 +338,22 @@ class C_Membership
 				'updated_at' => Carbon::now(),
 			]);
 
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Membership Data',
+				"Update Membership ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
+
 			$payment = M_MembershipPayment::find($data->id);
+
+			// 🔥 take data before updating
+			$paymentBefore = $data->toArray();
 
 			$payment->update([
 				'membership_id' => $data->id,
@@ -342,6 +364,18 @@ class C_Membership
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$paymentAfter = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Membership Payment Data',
+				"Update Membership Payment ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($paymentAfter, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
@@ -380,6 +414,9 @@ class C_Membership
 		try {
 			DB::beginTransaction();
 
+			// save old data before deleting it
+			$before = $data->toArray();
+
 			$data->update([
 				'm_status' => $data->m_status === 'completed'
 					? 'failed'
@@ -387,6 +424,18 @@ class C_Membership
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Membership Data',
+				"Update Membership ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
@@ -406,7 +455,7 @@ class C_Membership
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('gym_membership', 'a_delete');
 
@@ -428,6 +477,16 @@ class C_Membership
 
 		try {
 			DB::beginTransaction();
+
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Membership Data',
+				"Delete Membership:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			// Delete Photo if exists
 			deleteSinglePhoto($data->mp_proof_image);
