@@ -138,6 +138,8 @@ class C_Menu
 				'updated_at' => null,
 			]);
 
+			saveLogActivity($request->user()->id, 'Add', 'Menu Data', "Add Menu:\n" . json_encode($data, JSON_PRETTY_PRINT));
+
 			$savedAccessData = $data;
 
 			$roles = DB::table('tbl_roles')->where('id', '!=', 1)->get();
@@ -239,6 +241,9 @@ class C_Menu
 		try {
 			DB::beginTransaction();
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$data->update([
 				'a_name'       => $request->a_name,
 				'a_link'       => $request->a_link,
@@ -251,6 +256,18 @@ class C_Menu
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Role Data',
+				"Update Role ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			$roles = DB::table('tbl_roles')->where('id', '!=', 1)->pluck('id');
 
@@ -287,7 +304,7 @@ class C_Menu
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		try {
 			$id = Crypt::decrypt($id);
@@ -307,6 +324,16 @@ class C_Menu
 		try {
 			DB::beginTransaction();
 			DB::table('tbl_accesses')->where('menu_id', $id)->delete();
+
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Role Data',
+				"Delete Role:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			$data->delete();
 
