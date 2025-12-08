@@ -165,6 +165,9 @@ class C_ProfitGym
 		try {
 			DB::beginTransaction();
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$data->update([
 				'ps_app_percentage'       => $request->ps_app_percentage,
 				'ps_app_flat_fee'       => $request->ps_app_flat_fee,
@@ -176,6 +179,18 @@ class C_ProfitGym
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Profit Gym Data',
+				"Update Profit Gym ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
