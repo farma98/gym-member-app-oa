@@ -140,7 +140,7 @@ class C_User
 				? uploadSinglePhoto($request->photo, null, 'uploads/user', 'user_' . time() . '.jpg')
 				: null;
 
-			M_User::create([
+			$data = M_User::create([
 				'name' => $request->name,
 				'username' => $request->username,
 				'email' => $request->email,
@@ -158,6 +158,8 @@ class C_User
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
+
+			saveLogActivity($request->user()->id, 'Add', 'User Data', "Add User:\n" . json_encode($data, JSON_PRETTY_PRINT));
 
 			DB::commit();
 			return response()->json([
@@ -268,6 +270,9 @@ class C_User
 				$photoPath =  uploadSinglePhoto($request->photo, $data->photo, 'uploads/user', 'user_' . time() . '.jpg');
 			}
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			// 📝 Update Data User
 			$updateData = [
 				'name' => $request->name,
@@ -291,6 +296,18 @@ class C_User
 
 			$data->update($updateData);
 
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'User Data',
+				"Update User ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
+
 			DB::commit();
 			return response()->json([
 				'status' => true,
@@ -309,7 +326,7 @@ class C_User
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('md_management_user', 'a_delete');
 
@@ -330,6 +347,16 @@ class C_User
 
 		try {
 			DB::beginTransaction();
+
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'User Data',
+				"Delete User:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			// Delete Photo if exists
 			deleteSinglePhoto($data->photo);
