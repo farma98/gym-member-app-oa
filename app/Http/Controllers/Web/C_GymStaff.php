@@ -147,7 +147,7 @@ class C_GymStaff
 		try {
 			DB::beginTransaction();
 
-			M_GymStaff::create([
+			$data = M_GymStaff::create([
 				'user_id' => $request->user_id,
 				'gym_id' => $request->gym_id,
 				'gs_is_active' => $request->gs_is_active,
@@ -155,6 +155,8 @@ class C_GymStaff
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
+
+			saveLogActivity($request->user()->id, 'Add', 'Gym Staff Data', "Add Gym Staff:\n" . json_encode($data, JSON_PRETTY_PRINT));
 
 			DB::commit();
 			return response()->json([
@@ -274,6 +276,9 @@ class C_GymStaff
 		try {
 			DB::beginTransaction();
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$data->update([
 				'user_id' => $request->user_id,
 				'gym_id' => $request->gym_id,
@@ -281,6 +286,18 @@ class C_GymStaff
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Gym Staff Data',
+				"Update Gym Staff ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
@@ -300,7 +317,7 @@ class C_GymStaff
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('md_gym_staff', 'a_delete');
 
@@ -321,6 +338,16 @@ class C_GymStaff
 
 		try {
 			DB::beginTransaction();
+
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Gym Staff Data',
+				"Delete Gym Staff:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			$data->delete();
 
