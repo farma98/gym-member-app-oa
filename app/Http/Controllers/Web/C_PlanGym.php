@@ -150,7 +150,9 @@ class C_PlanGym
 				'updated_at' => null,
 			]);
 
-			M_ProfitGym::create([
+			saveLogActivity($request->user()->id, 'Add', 'Plan Gym Data', "Add Plan Gym:\n" . json_encode($data, JSON_PRETTY_PRINT));
+
+			$data = M_ProfitGym::create([
 				'plan_gym_id' => $data->id,
 				'ps_app_percentage' => $request->ps_app_percentage ?? 0,
 				'ps_app_flat_fee' => $request->ps_app_flat_fee ?? 0,
@@ -161,6 +163,8 @@ class C_PlanGym
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
+
+			saveLogActivity($request->user()->id, 'Add', 'Profit Gym Data', "Add Profit Gym:\n" . json_encode($data, JSON_PRETTY_PRINT));
 
 			DB::commit();
 			return response()->json([
@@ -261,6 +265,9 @@ class C_PlanGym
 		try {
 			DB::beginTransaction();
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$data->update([
 				'plan_id' => $request->plan_id,
 				'province_id' => $request->province_id,
@@ -268,6 +275,18 @@ class C_PlanGym
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Plan Gym Data',
+				"Update Plan Gym ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
@@ -287,7 +306,7 @@ class C_PlanGym
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('md_package_gym', 'a_delete');
 
@@ -309,6 +328,16 @@ class C_PlanGym
 		try {
 			DB::beginTransaction();
 
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Plan Gym Data',
+				"Delete Plan Gym:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
+
 			$data->delete();
 
 			DB::commit();
@@ -328,7 +357,7 @@ class C_PlanGym
 
 	private function validationData(Request $request)
 	{
-		Validator::make($request->all(), [
+		return Validator::make($request->all(), [
 			'plan_id'	=> 'required',
 			'gym_id'	=> 'required',
 			'pg_is_active'	=> 'required',
