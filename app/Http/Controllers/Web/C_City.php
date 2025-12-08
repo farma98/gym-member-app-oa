@@ -90,13 +90,15 @@ class C_City
 		try {
 			DB::beginTransaction();
 
-			M_City::create([
+			$data = M_City::create([
 				'c_name' => $request->c_name,
 				'province_id' => $request->province_id,
 				'created_by' => $request->user()->id,
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
+
+			saveLogActivity($request->user()->id, 'Add', 'City Data', "Add City:\n" . json_encode($data, JSON_PRETTY_PRINT));
 
 			DB::commit();
 			return response()->json([
@@ -179,12 +181,27 @@ class C_City
 		try {
 			DB::beginTransaction();
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$data->update([
 				'c_name'       => $request->c_name,
 				'province_id' => $request->province_id,
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
 			]);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'City Data',
+				"Update City ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			DB::commit();
 			return response()->json([
@@ -204,7 +221,7 @@ class C_City
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('md_city', 'a_delete');
 
@@ -225,6 +242,16 @@ class C_City
 
 		try {
 			DB::beginTransaction();
+
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'City Data',
+				"Delete City:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			$data->delete();
 
