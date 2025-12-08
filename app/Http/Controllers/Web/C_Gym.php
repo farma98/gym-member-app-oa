@@ -140,7 +140,7 @@ class C_Gym
 				? uploadSinglePhoto($request->g_photo, null, 'uploads/gym', 'gym_' . time() . '.jpg')
 				: null;
 
-			$gym = M_Gym::create([
+			$data = M_Gym::create([
 				'g_name' => $request->g_name,
 				'g_phone' => $request->g_phone,
 				'g_email' => $request->g_email,
@@ -159,7 +159,9 @@ class C_Gym
 				'updated_at' => null,
 			]);
 
-			$gymId = $gym->id;
+			saveLogActivity($request->user()->id, 'Add', 'Gym Data', "Add Gym:\n" . json_encode($data, JSON_PRETTY_PRINT));
+
+			$gymId = $data->id;
 
 			// Upload multiple slide photos
 			if ($request->hasFile('slide_photos')) {
@@ -286,6 +288,9 @@ class C_Gym
 				$photoPath =  uploadSinglePhoto($request->g_photo, $data->g_photo, 'uploads/gym', 'gym_' . time() . '.jpg');
 			}
 
+			// 🔥 take data before updating
+			$before = $data->toArray();
+
 			$updateData = [
 				'g_name' => $request->g_name,
 				'g_phone' => $request->g_phone,
@@ -308,6 +313,18 @@ class C_Gym
 			}
 
 			$data->update($updateData);
+
+			// 🔥 retrieve data after update
+			$after = $data->fresh()->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Gym Data',
+				"Update Gym ID: {$id}\n" .
+					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
+					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
+			);
 
 			// Upload multiple slide photos
 			if ($request->hasFile('slide_photos')) {
@@ -340,7 +357,7 @@ class C_Gym
 	/**
 	 * Remove the specified resource from storage.
 	 */
-	public function destroy($id)
+	public function destroy(Request $request, $id)
 	{
 		checkAccess('md_gym_area', 'a_delete');
 
@@ -362,6 +379,16 @@ class C_Gym
 
 		try {
 			DB::beginTransaction();
+
+			// save old data before deleting it
+			$oldData = $data->toArray();
+
+			saveLogActivity(
+				$request->user()->id,
+				'Delete',
+				'Gym Data',
+				"Delete Gym:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+			);
 
 			deleteSinglePhoto($data->g_photo);
 			deleteMultiplePhotos($photos, 'gp_photo');
