@@ -34,6 +34,7 @@ return new class extends Migration
 			$table->boolean('is_locked')->default(false);
 			$table->boolean('is_logged_in')->default(false);
 			$table->timestamp('locked_at')->nullable();
+			$table->timestamp('account_verified_at')->nullable();
 
 			$table->unsignedBigInteger('created_by')->nullable();
 			$table->unsignedBigInteger('updated_by')->nullable();

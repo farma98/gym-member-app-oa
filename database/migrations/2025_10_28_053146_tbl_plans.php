@@ -16,6 +16,7 @@ return new class extends Migration
 			$table->string('pl_name', 100);
 			$table->enum('pl_type', ['credit', 'duration'])->default('credit');
 			$table->text('pl_description')->nullable();
+			$table->integer('pl_visit')->nullable();
 			$table->integer('pl_credit_amount')->nullable();
 			$table->integer('pl_duration_month')->nullable();
 			$table->integer('pl_valid_day')->nullable();
