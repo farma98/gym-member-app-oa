@@ -466,7 +466,7 @@ class C_Membership
 		}
 
 		$data = M_Membership::find($id);
-		$photos = DB::table('tbl_membership_payments')->where('membership_id', $id)->first();
+		$membershipPayment = DB::table('tbl_membership_payments')->where('membership_id', $id)->first();
 
 		if (!$data) {
 			return response()->json([
@@ -491,7 +491,7 @@ class C_Membership
 			// Delete Photo if exists
 			deleteSinglePhoto($data->mp_proof_image);
 
-			$photos->delete();
+			$membershipPayment->delete();
 			$data->delete();
 
 			DB::commit();
@@ -517,9 +517,9 @@ class C_Membership
 	private function validationData(Request $request)
 	{
 		return Validator::make($request->all(), [
-			'user_id'	=> 'required',
-			'plan_id'	=> 'required',
-			'payment_method_id'	=> 'required',
+			'user_id'            => 'required|exists:tbl_users,id',
+			'plan_id'            => 'required|exists:tbl_plans,id',
+			'payment_method_id'  => 'required|exists:tbl_payment_methods,id',
 		], [
 			'user_id.required' => 'User Must Be Filled.',
 			'plan_id.required' => 'Plan Must Be Filled.',

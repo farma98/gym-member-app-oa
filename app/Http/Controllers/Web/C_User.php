@@ -413,7 +413,7 @@ class C_User
 				'regex:/[0-9]/',
 				'regex:/[\W_]/',
 			],
-			'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+			// 'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
 		]);
 	}
 }

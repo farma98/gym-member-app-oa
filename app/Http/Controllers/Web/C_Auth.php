@@ -101,6 +101,14 @@ class C_Auth
 				]);
 			}
 
+			// Check if role exist (superadmin & owner)
+			if ($user->role_id != 1 && $user->role_id != 6) {
+				return response()->json([
+					'status' => 'invalid',
+					'errors' => ["Your Account is not allowed to login!"]
+				]);
+			}
+
 			// 3). Check if user is locked
 			if ($user->is_locked) {
 				$lockDuration = 15 * 60; // 15 menit

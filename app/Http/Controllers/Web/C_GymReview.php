@@ -393,11 +393,11 @@ class C_GymReview
 	private function validationData(Request $request)
 	{
 		return Validator::make($request->all(), [
-			'membership_id'	=> 'required',
-			'gym_id'	=> 'required',
-			'gr_review'	=> 'required',
-			'gr_rating'	=> 'required',
-			'gr_is_approved'	=> 'required',
+			'membership_id'  => 'required|exists:tbl_memberships,id',
+			'gym_id'         => 'required|exists:tbl_gyms,id',
+			'gr_review'      => 'required|string|max:1000',
+			'gr_rating'      => 'required|integer|min:1|max:5',
+			'gr_is_approved' => 'required|boolean',
 		], [
 			'membership_id.required' => 'Must Be Filled.',
 			'gym_id.required' => 'Must Be Filled.',
