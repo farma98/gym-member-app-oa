@@ -51,158 +51,215 @@
     <div class="menu-inner-shadow"></div>
 
     <ul class="menu-inner py-1">
-        <li class="menu-item {{ $page == 'dashboard' ? 'active' : '' }}">
-            <a href="{{ route('dashboard') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-home-circle"></i>
-                <div data-i18n="Dashboard">Dashboard</div>
-            </a>
-        </li>
-        <li class="menu-item {{ $page == 'membership' ? 'active' : '' }}">
-            <a href="{{ route('membership') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-group"></i>
-                <div data-i18n="Membership">Membership <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-            </a>
-        </li>
-        <li class="menu-item {{ $page == 'membership_payment' ? 'active' : '' }}">
-            <a href="{{ route('membership_payment') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-chart"></i>
-                <div data-i18n="Payment">Payment <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-            </a>
-        </li>
-        <li class="menu-item {{ $page == 'attandence' ? 'active' : '' }}">
-            <a href="{{ route('attandence') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-qr"></i>
-                <div data-i18n="Attandence">Attandence <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-            </a>
-        </li>
-        <li class="menu-item {{ $page == 'gym_review' ? 'active' : '' }}">
-            <a href="{{ route('gym_review') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-star"></i>
-                <div data-i18n="Gym Review">Gym Review <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-            </a>
-        </li>
+        @if (isAllowedAccess('dashboard', 'a_read'))
+            <li class="menu-item {{ $page == 'dashboard' ? 'active' : '' }}">
+                <a href="{{ route('dashboard') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-home-circle"></i>
+                    <div data-i18n="Dashboard">Dashboard</div>
+                </a>
+            </li>
+        @endif
+        @if (isAllowedAccess('gym_membership', 'a_read'))
+            <li class="menu-item {{ $page == 'membership' ? 'active' : '' }}">
+                <a href="{{ route('membership') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-group"></i>
+                    <div data-i18n="Membership">Membership <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                </a>
+            </li>
+        @endif
+        @if (isAllowedAccess('gym_transaction', 'a_read'))
+            <li class="menu-item {{ $page == 'membership_payment' ? 'active' : '' }}">
+                <a href="{{ route('membership_payment') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-chart"></i>
+                    <div data-i18n="Payment">Payment <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                </a>
+            </li>
+        @endif
+        @if (isAllowedAccess('gym_attandence', 'a_read'))
+            <li class="menu-item {{ $page == 'attandence' ? 'active' : '' }}">
+                <a href="{{ route('attandence') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-qr"></i>
+                    <div data-i18n="Attandence">Attandence <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                </a>
+            </li>
+        @endif
+        @if (isAllowedAccess('gym_review', 'a_read'))
+            <li class="menu-item {{ $page == 'gym_review' ? 'active' : '' }}">
+                <a href="{{ route('gym_review') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-star"></i>
+                    <div data-i18n="Gym Review">Gym Review <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                </a>
+            </li>
+        @endif
 
-        <li class="menu-header small text-uppercase"><span class="menu-header-text">Master Data</span></li>
+        @if (isAllowedAccess('md_province', 'a_read') || isAllowedAccess('md_city', 'a_read'))
+            <li class="menu-header small text-uppercase"><span class="menu-header-text">Master Data</span></li>
+        @endif
         <li class="menu-item {{ $submenu == 'location' ? 'open' : '' }}">
-            <a href="#" class="menu-link menu-toggle">
-                <i class="menu-icon tf-icons bx bx-location-plus"></i>
-                <div data-i18n="Location">Location</div>
-            </a>
+            @if (isAllowedAccess('md_province', 'a_read') || isAllowedAccess('md_city', 'a_read'))
+                <a href="#" class="menu-link menu-toggle">
+                    <i class="menu-icon tf-icons bx bx-location-plus"></i>
+                    <div data-i18n="Location">Location</div>
+                </a>
+            @endif
             <ul class="menu-sub">
-                <li class="menu-item {{ $page == 'province' ? 'active' : '' }}">
-                    <a href="{{ route('province') }}" class="menu-link">
-                        <div data-i18n="Province">Province <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
-                <li class="menu-item {{ $page == 'city' ? 'active' : '' }}">
-                    <a href="{{ route('city') }}" class="menu-link">
-                        <div data-i18n="City">City <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
+                @if (isAllowedAccess('md_province', 'a_read'))
+                    <li class="menu-item {{ $page == 'province' ? 'active' : '' }}">
+                        <a href="{{ route('province') }}" class="menu-link">
+                            <div data-i18n="Province">Province <i class="menu-icon tf-icons bx bx-badge-check"></i>
+                            </div>
+                        </a>
+                    </li>
+                @endif
+                @if (isAllowedAccess('md_city', 'a_read'))
+                    <li class="menu-item {{ $page == 'city' ? 'active' : '' }}">
+                        <a href="{{ route('city') }}" class="menu-link">
+                            <div data-i18n="City">City <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
             </ul>
         </li>
         <li class="menu-item {{ $submenu == 'gym' ? 'open' : '' }}">
-            <a href="#" class="menu-link menu-toggle">
-                <i class="menu-icon tf-icons bx bx-dumbbell"></i>
-                <div data-i18n="Gym">Gym</div>
-            </a>
+            @if (isAllowedAccess('md_gym_area', 'a_read') || isAllowedAccess('md_gym_staff', 'a_read'))
+                <a href="#" class="menu-link menu-toggle">
+                    <i class="menu-icon tf-icons bx bx-dumbbell"></i>
+                    <div data-i18n="Gym">Gym</div>
+                </a>
+            @endif
             <ul class="menu-sub">
-                <li class="menu-item {{ $page == 'area' ? 'active' : '' }}">
-                    <a href="{{ route('gym') }}" class="menu-link">
-                        <div data-i18n="Area">Area <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
-                <li class="menu-item {{ $page == 'staff' ? 'active' : '' }}">
-                    <a href="{{ route('gym_staff') }}" class="menu-link">
-                        <div data-i18n="Staff">Staff <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
+                @if (isAllowedAccess('md_gym_area', 'a_read'))
+                    <li class="menu-item {{ $page == 'area' ? 'active' : '' }}">
+                        <a href="{{ route('gym') }}" class="menu-link">
+                            <div data-i18n="Area">Area <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
+                @if (isAllowedAccess('md_gym_staff', 'a_read'))
+                    <li class="menu-item {{ $page == 'staff' ? 'active' : '' }}">
+                        <a href="{{ route('gym_staff') }}" class="menu-link">
+                            <div data-i18n="Staff">Staff <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
             </ul>
         </li>
         <li class="menu-item {{ $submenu == 'package' ? 'open' : '' }}">
-            <a href="#" class="menu-link menu-toggle">
-                <i class="menu-icon tf-icons bx bx-folder"></i>
-                <div data-i18n="Package">Package</div>
-            </a>
+            @if (isAllowedAccess('md_package_plan', 'a_read') ||
+                    isAllowedAccess('md_package_gym', 'a_read') ||
+                    isAllowedAccess('md_gym_profit', 'a_read'))
+                <a href="#" class="menu-link menu-toggle">
+                    <i class="menu-icon tf-icons bx bx-folder"></i>
+                    <div data-i18n="Package">Package</div>
+                </a>
+            @endif
             <ul class="menu-sub">
-                <li class="menu-item {{ $page == 'plan' ? 'active' : '' }}">
-                    <a href="{{ route('plan') }}" class="menu-link">
-                        <div data-i18n="Plan">Plan <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
-                <li class="menu-item {{ $page == 'plan_gym' ? 'active' : '' }}">
-                    <a href="{{ route('plan_gym') }}" class="menu-link">
-                        <div data-i18n="Gym">Gym <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
-                <li class="menu-item {{ $page == 'profit_gym' ? 'active' : '' }}">
-                    <a href="{{ route('profit_gym') }}" class="menu-link">
-                        <div data-i18n="Profit">Profit <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
+                @if (isAllowedAccess('md_package_plan', 'a_read'))
+                    <li class="menu-item {{ $page == 'plan' ? 'active' : '' }}">
+                        <a href="{{ route('plan') }}" class="menu-link">
+                            <div data-i18n="Plan">Plan <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
+                @if (isAllowedAccess('md_package_gym', 'a_read'))
+                    <li class="menu-item {{ $page == 'plan_gym' ? 'active' : '' }}">
+                        <a href="{{ route('plan_gym') }}" class="menu-link">
+                            <div data-i18n="Gym">Gym <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
+                @if (isAllowedAccess('md_gym_profit', 'a_read'))
+                    <li class="menu-item {{ $page == 'profit_gym' ? 'active' : '' }}">
+                        <a href="{{ route('profit_gym') }}" class="menu-link">
+                            <div data-i18n="Profit">Profit <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
             </ul>
         </li>
-        <li class="menu-item">
-            <a href="{{ route('payment_method') }}"
-                class="menu-link {{ $page == 'payment_method' ? 'active' : '' }}">
-                <i class="menu-icon tf-icons bx bx-wallet"></i>
-                <div data-i18n="Payment Method">Payment Method <i class="menu-icon tf-icons bx bx-badge-check"></i>
-                </div>
-            </a>
-        </li>
+        @if (isAllowedAccess('md_payment_method', 'a_read'))
+            <li class="menu-item">
+                <a href="{{ route('payment_method') }}"
+                    class="menu-link {{ $page == 'payment_method' ? 'active' : '' }}">
+                    <i class="menu-icon tf-icons bx bx-wallet"></i>
+                    <div data-i18n="Payment Method">Payment Method <i
+                            class="menu-icon tf-icons bx bx-badge-check"></i>
+                    </div>
+                </a>
+            </li>
+        @endif
 
-        <li class="menu-header small text-uppercase"><span class="menu-header-text">Lainnya</span></li>
+        @if (isAllowedAccess('md_management_user', 'a_read') || isAllowedAccess('md_management_role', 'a_read'))
+            <li class="menu-header small text-uppercase"><span class="menu-header-text">Lainnya</span></li>
+        @endif
         <li class="menu-item {{ $submenu == 'management' ? 'open' : '' }}">
-            <a href="#" class="menu-link menu-toggle">
-                <i class="menu-icon tf-icons bx bx-user"></i>
-                <div data-i18n="Management">Management</div>
-            </a>
+            @if (isAllowedAccess('md_management_user', 'a_read') || isAllowedAccess('md_management_role', 'a_read'))
+                <a href="#" class="menu-link menu-toggle">
+                    <i class="menu-icon tf-icons bx bx-user"></i>
+                    <div data-i18n="Management">Management</div>
+                </a>
+            @endif
             <ul class="menu-sub">
-                <li class="menu-item {{ $page == 'user' ? 'active' : '' }}">
-                    <a href="{{ route('user') }}" class="menu-link">
-                        <div data-i18n="User">User <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
-                <li class="menu-item {{ $page == 'role' ? 'active' : '' }}">
-                    <a href="{{ route('role') }}" class="menu-link">
-                        <div data-i18n="Role">Role <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
+                @if (isAllowedAccess('md_management_user', 'a_read'))
+                    <li class="menu-item {{ $page == 'user' ? 'active' : '' }}">
+                        <a href="{{ route('user') }}" class="menu-link">
+                            <div data-i18n="User">User <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
+                @if (isAllowedAccess('md_management_role', 'a_read'))
+                    <li class="menu-item {{ $page == 'role' ? 'active' : '' }}">
+                        <a href="{{ route('role') }}" class="menu-link">
+                            <div data-i18n="Role">Role <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
             </ul>
         </li>
 
         <li class="menu-item {{ $submenu == 'setting' ? 'open' : '' }}">
-            <a href="#" class="menu-link menu-toggle">
-                <i class="menu-icon tf-icons bx bx-cog"></i>
-                <div data-i18n="Settings">Setting <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-            </a>
+            @if (isAllowedAccess('md_setting_menu', 'a_read') || isAllowedAccess('setting_system', 'a_read'))
+                <a href="#" class="menu-link menu-toggle">
+                    <i class="menu-icon tf-icons bx bx-cog"></i>
+                    <div data-i18n="Settings">Setting <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                </a>
+            @endif
             <ul class="menu-sub">
-                <li class="menu-item {{ $page == 'menu' ? 'active' : '' }}">
-                    <a href="{{ route('menu') }}" class="menu-link">
-                        <div data-i18n="Menu">Menu <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
-                <li class="menu-item {{ $page == 'system' ? 'active' : '' }}">
-                    <a href="{{ route('setting') }}" class="menu-link">
-                        <div data-i18n="System">System <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-                    </a>
-                </li>
+                @if (isAllowedAccess('md_setting_menu', 'a_read'))
+                    <li class="menu-item {{ $page == 'menu' ? 'active' : '' }}">
+                        <a href="{{ route('menu') }}" class="menu-link">
+                            <div data-i18n="Menu">Menu <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
+                @if (isAllowedAccess('setting_system', 'a_read'))
+                    <li class="menu-item {{ $page == 'system' ? 'active' : '' }}">
+                        <a href="{{ route('setting') }}" class="menu-link">
+                            <div data-i18n="System">System <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
             </ul>
         </li>
 
-        <li class="menu-item {{ $page == 'audit_log' ? 'active' : '' }}">
-            <a href="{{ route('audit_log') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-crop"></i>
-                <div data-i18n="Log History">Log History <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-            </a>
-        </li>
+        @if (isAllowedAccess('log_history', 'a_read'))
+            <li class="menu-item {{ $page == 'audit_log' ? 'active' : '' }}">
+                <a href="{{ route('audit_log') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-crop"></i>
+                    <div data-i18n="Log History">Log History <i class="menu-icon tf-icons bx bx-badge-check"></i>
+                    </div>
+                </a>
+            </li>
+        @endif
 
-        <li class="menu-item {{ $page == 'profile' ? 'active' : '' }}">
-            <a href="{{ route('profile') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-user-circle"></i>
-                <div data-i18n="Profile">Profile <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
-            </a>
-        </li>
+        @if (isAllowedAccess('profile', 'a_read'))
+            <li class="menu-item {{ $page == 'profile' ? 'active' : '' }}">
+                <a href="{{ route('profile') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-user-circle"></i>
+                    <div data-i18n="Profile">Profile <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                </a>
+            </li>
+        @endif
 
         <li class="menu-item" x-data="logoutHandler()">
             <a class="menu-link" href="javascript:void(0);" @click.prevent="logout()">

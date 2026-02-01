@@ -111,8 +111,10 @@
                                 <div class="d-flex">
                                     <div class="flex-shrink-0 me-3">
                                         <div class="avatar avatar-online">
-                                            <img src="{{ Session::get('user')->photo ? asset(Session::get('user')->photo) : asset('assets/img/default-user.png') }}"alt="No Photo"
-                                                class="rounded-circle" />
+                                            <img src="{{ Session::get('user') && Session::get('user')->photo
+                                                ? asset('storage/' . Session::get('user')->photo)
+                                                : asset('assets/img/default-user.png') }}"
+                                                alt="User Photo" class="rounded-circle" />
                                         </div>
                                     </div>
                                     <div class="flex-grow-1">

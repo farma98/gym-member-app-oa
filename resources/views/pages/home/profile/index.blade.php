@@ -12,7 +12,7 @@
                     </div>
                     <div class="user-profile-header d-flex flex-column flex-sm-row text-sm-start text-center mb-4">
                         <div class="flex-shrink-0 mx-sm-0 mx-auto" style="margin-top: -100px;">
-                            <img src="{{ $data['data']->photo ? $data['data']->photo : 'assets/img/default-user.png' }}"
+                            <img src="{{ $data['data']->photo ? asset('storage/' . $data['data']->photo) : asset('assets/img/default-user.png') }}"
                                 alt="user image" class="d-block h-auto ms-0 ms-sm-4 rounded-3 user-profile-img" />
                         </div>
                         <div class="flex-grow-1 mt-3 mt-sm-5">

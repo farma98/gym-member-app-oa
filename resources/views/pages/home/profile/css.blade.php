@@ -6,4 +6,11 @@
         /* biar proporsional tanpa distorsi */
         width: 100%;
     }
+
+    .user-profile-img {
+        width: 200px;
+        height: 200px;
+        object-fit: cover;
+        border-radius: 100%;
+    }
 </style>
