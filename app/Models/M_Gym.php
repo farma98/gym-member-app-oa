@@ -28,9 +28,11 @@ class M_Gym extends Model
 		'g_opening_time',
 		'g_closing_time',
 		'g_photo',
+		'g_description',
 		'g_latitude',
 		'g_longitude',
 		'g_is_active',
+		'g_is_open',
 		'created_by',
 		'updated_by',
 	];
@@ -38,6 +40,7 @@ class M_Gym extends Model
 	// Casting fields
 	protected $casts = [
 		'g_is_active' => 'boolean',
+		'g_is_open' => 'boolean',
 	];
 
 	/**
@@ -127,5 +130,145 @@ class M_Gym extends Model
 			->leftJoin('tbl_cities as c', 'g.city_id', '=', 'c.id')
 			->where('g.id', $id)
 			->first();
+	}
+
+	public function getTrendingGym()
+	{
+		return DB::table('tbl_gyms as g')
+			->select(
+				'g.id',
+				'g.g_name',
+				'g.g_phone',
+				'g.g_opening_time',
+				'g.g_closing_time',
+				'g.g_photo',
+				'g.g_description',
+				'p.p_name as province',
+				'c.c_name as city',
+				// ✅ Hitung average rating
+				DB::raw('COALESCE(AVG(gr.gr_rating), 0) as avg_rating'),
+				// ✅ Hitung total reviews
+				DB::raw('COUNT(gr.id) as total_reviews')
+			)
+			->join('tbl_provincies as p', 'g.province_id', '=', 'p.id')
+			->join('tbl_cities as c', 'g.city_id', '=', 'c.id')
+			// ✅ Left join review_gym agar gym tanpa review tetap muncul
+			->leftJoin('tbl_gym_reviews as gr', 'g.id', '=', 'gr.gym_id')
+			->groupBy('g.id', 'g.g_name', 'g.g_phone', 'g.g_opening_time', 'g.g_closing_time', 'g.g_photo', 'g.g_description', 'p.p_name', 'c.c_name')
+			->orderBy('g.id', 'desc')
+			->get();
+	}
+
+	public function getGeneralGym()
+	{
+		return DB::table('tbl_gyms as g')
+			->select(
+				'g.id',
+				'g.g_name',
+				'g.g_phone',
+				'g.g_opening_time',
+				'g.g_closing_time',
+				'g.g_photo',
+				'g.g_description',
+				'p.p_name as province',
+				'c.c_name as city',
+				// ✅ Hitung average rating
+				DB::raw('COALESCE(AVG(gr.gr_rating), 0) as avg_rating'),
+				// ✅ Hitung total reviews
+				DB::raw('COUNT(gr.id) as total_reviews')
+			)
+			->join('tbl_provincies as p', 'g.province_id', '=', 'p.id')
+			->join('tbl_cities as c', 'g.city_id', '=', 'c.id')
+			// ✅ Left join review_gym agar gym tanpa review tetap muncul
+			->leftJoin('tbl_gym_reviews as gr', 'g.id', '=', 'gr.gym_id')
+			->groupBy('g.id', 'g.g_name', 'g.g_phone', 'g.g_opening_time', 'g.g_closing_time', 'g.g_photo', 'g.g_description', 'p.p_name', 'c.c_name')
+			->orderBy('g.id', 'desc')
+			->get();
+	}
+
+	public function getShow($id)
+	{
+		return DB::table('tbl_gyms as g')
+			->select(
+				'g.id',
+				'g.g_name',
+				'g.g_phone',
+				'g.g_email',
+				'g.g_website',
+				'g.g_opening_time',
+				'g.g_closing_time',
+				'g.g_photo',
+				'g.g_description',
+				'g.g_latitude',
+				'g.g_longitude',
+				'p.p_name as province',
+				'c.c_name as city',
+			)
+			->join('tbl_provincies as p', 'g.province_id', '=', 'p.id')
+			->join('tbl_cities as c', 'g.city_id', '=', 'c.id')
+			->where('g.id', $id)
+			->first();
+	}
+
+	public function getImage($id)
+	{
+		return DB::table('tbl_gym_photos as gp')
+			->select('gp.gp_photo')
+			->where('gp.gym_id', $id)
+			->get();
+	}
+
+	public function getExploreGym($searchName = null, $sortBy = null, $isOpenNow = null)
+	{
+		$query = DB::table('tbl_gyms as g')
+			->select(
+				'g.id',
+				'g.g_name',
+				'g.g_phone',
+				'g.g_opening_time',
+				'g.g_closing_time',
+				'g.g_photo',
+				'g.g_description',
+				'g.g_latitude',
+				'g.g_longitude',
+				'p.p_name as province',
+				'c.c_name as city',
+				// ✅ Hitung average rating
+				DB::raw('COALESCE(AVG(gr.gr_rating), 0) as avg_rating'),
+				// ✅ Hitung total reviews
+				DB::raw('COUNT(DISTINCT gr.id) as total_reviews'),
+				// ✅ Hitung total attendance
+				DB::raw('COUNT(DISTINCT att.id) as total_attendance')
+			)
+			->join('tbl_provincies as p', 'g.province_id', '=', 'p.id')
+			->join('tbl_cities as c', 'g.city_id', '=', 'c.id')
+			// ✅ Left join review_gym agar gym tanpa review tetap muncul
+			->leftJoin('tbl_gym_reviews as gr', 'g.id', '=', 'gr.gym_id')
+			// ✅ Left join attendance untuk hitung kunjungan
+			->leftJoin('tbl_attandences as att', 'g.id', '=', 'att.gym_id');
+
+		if (!empty($searchName)) {
+			$query->where('g_name', 'LIKE', '%' . $searchName . '%');
+		}
+
+		if (!empty($isOpenNow)) {
+			$query->where('g.g_is_open', $isOpenNow);
+		}
+
+		$query->groupBy('g.id', 'g.g_name', 'g.g_phone', 'g.g_opening_time', 'g.g_closing_time', 'g.g_photo', 'g.g_description', 'p.p_name', 'c.c_name', 'g.g_latitude', 'g.g_longitude');
+
+		if (!empty($sortBy) && $sortBy == 'most_visited') {
+			$query->orderBy('total_attendance', 'desc');
+		}
+
+		if (!empty($sortBy) && $sortBy == 'top_rated') {
+			$query->orderBy('avg_rating', 'desc');
+		}
+
+		if (!empty($sortBy) && $sortBy == 'newest') {
+			$query->orderBy('g.id', 'desc');
+		}
+
+		return $query->get();
 	}
 }

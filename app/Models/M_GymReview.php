@@ -88,4 +88,14 @@ class M_GymReview extends Model
 			->where('gr.id', $id)
 			->first();
 	}
+
+	public function getShowByGymId($id)
+	{
+		return DB::table('tbl_gym_reviews as gr')->where('gym_id', $id)
+			->select('gr.id', 'u.name', 'gr.gr_rating', 'gr.gr_review', 'gr.created_at as date_review')
+			->join('tbl_users as u', 'gr.created_by', '=', 'u.id')
+			->where('gr_is_approved', true)
+			->orderBy('gr.id', 'desc')
+			->get();
+	}
 }

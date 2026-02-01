@@ -6,10 +6,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\HasApiTokens;
 
 class M_User extends Authenticatable
 {
-	use HasFactory, Notifiable;
+	use HasApiTokens, HasFactory, Notifiable;
 
 	// Jika nama tabel tidak mengikuti konvensi Laravel (plural dari model), tentukan nama tabel
 	protected $table = 'tbl_users';
@@ -40,6 +41,7 @@ class M_User extends Authenticatable
 		'is_locked',
 		'is_logged_in',
 		'remember_token',
+		'account_verified_at',
 		'created_by',
 		'updated_by',
 	];
@@ -64,6 +66,14 @@ class M_User extends Authenticatable
 	public function role()
 	{
 		return $this->belongsTo(M_Role::class, 'role_id');
+	}
+
+	/**
+	 * Relasi dengan Province
+	 */
+	public function province()
+	{
+		return $this->belongsTo(M_Province::class, 'province_id');
 	}
 
 	/**

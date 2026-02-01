@@ -98,4 +98,24 @@ class M_Attandence extends Model
 			->where('pg.gym_id', $gym_id)
 			->first();
 	}
+
+	public function getAttandence($search, $searchStartDate, $searchEndDate)
+	{
+		$query = DB::table('tbl_attandences')
+			->join('tbl_gyms', 'tbl_attandences.gym_id', 'tbl_gyms.id')
+			->join('tbl_memberships', 'tbl_attandences.membership_id', 'tbl_memberships.id')
+			->join('tbl_users', 'tbl_memberships.user_id', 'tbl_users.id')
+			->select('tbl_attandences.id', 'tbl_users.name', 'tbl_attandences.at_check_in', 'tbl_attandences.at_check_out', 'tbl_gyms.g_name', 'tbl_users.photo')
+			->orderBy('tbl_attandences.at_check_in');
+		if ($search) {
+			$query->where('tbl_gyms.g_name', 'like', '%' . $search . '%');
+			$query->orWhere('tbl_users.name', 'like', '%' . $search . '%');
+		}
+		if ($searchStartDate && $searchEndDate) {
+			$query->whereDate('tbl_attandences.at_check_in', '>=', $searchStartDate)
+				->whereDate('tbl_attandences.at_check_in', '<=', $searchEndDate);
+		}
+
+		return $query->get();
+	}
 }
