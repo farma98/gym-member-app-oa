@@ -65,9 +65,9 @@ if (!function_exists('isAllowedAccess')) {
 		// Cek apakah akses tersedia
 		$exists = DB::table('tbl_accesses')
 			->leftJoin('tbl_menus', 'tbl_accesses.menu_id', '=', 'tbl_menus.id')
-			->where('a_link', $accessLink)
-			->where('role_id', $roleId)
-			->where($accessData, '1')
+			->where('tbl_menus.a_link', $accessLink)
+			->where('tbl_accesses.role_id', $roleId)
+			->where('tbl_accesses.' . $accessData, '1')
 			->exists(); // lebih efisien daripada count()
 
 		if ($exists) {
