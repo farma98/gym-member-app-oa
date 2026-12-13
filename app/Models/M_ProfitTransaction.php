@@ -62,10 +62,6 @@ class M_ProfitTransaction extends Model
 
 	public function getAllData(?string $status = null, ?array $gymIds = null)
 	{
-		if ($gymIds !== null && empty($gymIds)) {
-			return collect();
-		}
-
 		$query = DB::table('tbl_profit_transactions as pt')
 			->leftJoin('tbl_gyms as g', 'pt.gym_id', '=', 'g.id')
 			->leftJoin('tbl_membership_payments as mp', 'pt.membership_payment_id', '=', 'mp.id')
@@ -88,10 +84,14 @@ class M_ProfitTransaction extends Model
 		}
 
 		if ($gymIds !== null) {
-			$query->whereIn('pt.gym_id', $gymIds);
+			if (empty($gymIds)) {
+				$query->whereRaw('1 = 0');
+			} else {
+				$query->whereIn('pt.gym_id', $gymIds);
+			}
 		}
 
-		return $query->get();
+		return $query;
 	}
 
 	public function getDetailDataById($id)

@@ -14,6 +14,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_Role
 {
+	protected $user;
+	protected $M_Role;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -145,7 +148,7 @@ class C_Role
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to add data',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -266,7 +269,7 @@ class C_Role
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to add data',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -420,7 +423,7 @@ class C_Role
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to update data. Maybe no changes were made or role_id mismatch.',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

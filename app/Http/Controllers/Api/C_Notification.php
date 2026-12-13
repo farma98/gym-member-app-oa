@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Crypt;
 
 class C_Notification
 {
+	protected $M_Notification;
+
 	public function __construct()
 	{
 		$this->M_Notification = new M_Notification();

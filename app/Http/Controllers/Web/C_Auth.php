@@ -297,4 +297,35 @@ class C_Auth
 			'redirect' => url('login'),
 		]);
 	}
+
+	public function pingSession()
+	{
+		return response()->json(['ping' => true]);
+	}
+
+	public function autoLogout(Request $request)
+	{
+		$user = session('user') ?? Auth::user();
+		$token = Session::get('session_token');
+
+		if ($user) {
+			DB::table('tbl_users')->where('email', $user->email)->update([
+				'is_logged_in'   => false,
+				'remember_token' => null,
+			]);
+		}
+
+		if ($token) {
+			DB::table('tbl_login_sessions')->where('session_token', $token)->delete();
+		} elseif ($user) {
+			DB::table('tbl_login_sessions')->where('email', $user->email)->delete();
+		}
+
+		cookie()->queue(cookie()->forget('remember_me_token'));
+
+		Session::flush();
+		Auth::logout();
+
+		return response()->json(['status' => 'logged_out']);
+	}
 }

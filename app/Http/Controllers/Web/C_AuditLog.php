@@ -11,6 +11,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_AuditLog
 {
+	protected $user;
+	protected $M_AuditLog;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -53,8 +56,7 @@ class C_AuditLog
 					'u.name as user_name'
 				)
 				->leftJoin('tbl_users as u', 'al.user_id', '=', 'u.id')
-				->orderBy('al.id', 'desc')
-				->get();
+				->orderBy('al.id', 'desc');
 
 			return DataTables::of($data)
 				->addIndexColumn()

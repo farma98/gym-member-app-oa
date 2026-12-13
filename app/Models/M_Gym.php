@@ -119,7 +119,7 @@ class M_Gym extends Model
 	{
 		return DB::table('tbl_gyms as g')
 			->select('g.id', 'g.g_name', 'g.g_phone', 'g.g_address', 'g.g_is_active', 'g.g_photo')
-			->orderBy('g.created_at', 'desc')->get();
+			->orderBy('g.created_at', 'desc');
 	}
 
 	public function getDetailDataById($id)

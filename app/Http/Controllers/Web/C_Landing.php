@@ -3,12 +3,26 @@
 namespace App\Http\Controllers\Web;
 
 use App\Models\M_Setting;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class C_Landing
 {
 	public function index()
+	{
+		$buildData = function (): array {
+			return $this->loadLandingData();
+		};
+
+		$payload = app()->environment('testing')
+			? $buildData()
+			: Cache::remember('landing_page_payload_v1', now()->addMinutes(5), $buildData);
+
+		return view('pages.landing.index', $payload);
+	}
+
+	private function loadLandingData(): array
 	{
 		// 1. Setting sistem (identitas brand & kontak WA)
 		$setting = M_Setting::where('id', 1)->first();
@@ -218,7 +232,7 @@ class C_Landing
 			],
 		];
 
-		return view('pages.landing.index', compact(
+		return compact(
 			'brand',
 			'waConsultUrl',
 			'stats',
@@ -227,7 +241,7 @@ class C_Landing
 			'plans',
 			'reviews',
 			'faqs'
-		));
+		);
 	}
 
 	private function normalizeWhatsappNumber(?string $phone): string

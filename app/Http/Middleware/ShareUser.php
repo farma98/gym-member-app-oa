@@ -30,8 +30,13 @@ class ShareUser
 		];
 
 		$appSetting = null;
+		$shouldHydrateLayout = $user
+			&& !$request->ajax()
+			&& !$request->expectsJson()
+			&& !$request->is('ping-session')
+			&& !$request->is('auto-logout');
 
-		if ($user) {
+		if ($shouldHydrateLayout) {
 			try {
 				$scopedGymIds = getUserScopedGymIds($user);
 

@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdateSettingRequest;
 use App\Models\M_Setting;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Validator;
 
-class C_Setting
+class C_Setting extends Controller
 {
 	protected $user;
 
@@ -54,7 +55,7 @@ class C_Setting
 	/**
 	 * Update the specified resource in storage.
 	 */
-	public function update(Request $request, $id)
+	public function update(UpdateSettingRequest $request, $id)
 	{
 		checkAccess('setting_system', 'a_update');
 
@@ -65,16 +66,6 @@ class C_Setting
 				'status' => false,
 				'message' => 'Forbidden, Data not found!',
 			], 404);
-		}
-
-		$validator = $this->validationData($request);
-
-		if ($validator->fails()) {
-			return response()->json([
-				'status'  => false,
-				'message' => $validator->errors()->first(),
-				'errors'  => $validator->errors(),
-			], 422);
 		}
 
 		try {
@@ -152,7 +143,7 @@ class C_Setting
 			return response()->json([
 				'status'  => false,
 				'message' => 'Failed to update data',
-				'error'   => $e->getMessage(),
+				'error'   => safeExceptionMessage($e),
 			], 500);
 		}
 	}
@@ -164,34 +155,5 @@ class C_Setting
 		}
 
 		return $record;
-	}
-
-	private function validationData(Request $request)
-	{
-		return Validator::make($request->all(), [
-			'st_name'          => 'required|string|max:100',
-			'st_phone'         => 'required|string|max:20',
-			'st_email'         => 'required|email|max:100',
-			'st_website'       => 'required|string|max:255',
-			'st_address'       => 'required|string|max:255',
-			'st_description'   => 'required|string|max:255',
-			'st_logo'          => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:2048',
-			'st_favicon'       => 'nullable|file|mimes:ico,png,jpg,jpeg,webp,svg|max:1024',
-			'st_firebase_key'  => 'nullable|string|max:255',
-			'st_playstore_url' => 'nullable|url|max:255',
-			'st_appstore_url'  => 'nullable|url|max:255',
-		], [
-			'st_name.required'        => 'Nama sistem wajib diisi.',
-			'st_phone.required'       => 'Nomor telepon wajib diisi.',
-			'st_email.required'       => 'Email wajib diisi.',
-			'st_email.email'          => 'Format email tidak valid.',
-			'st_website.required'     => 'Website wajib diisi.',
-			'st_address.required'     => 'Alamat wajib diisi.',
-			'st_description.required' => 'Deskripsi wajib diisi.',
-			'st_logo.mimes'           => 'Logo harus berformat JPG, PNG, WEBP, atau SVG.',
-			'st_favicon.mimes'        => 'Favicon harus berformat ICO, PNG, JPG, WEBP, atau SVG.',
-			'st_playstore_url.url'    => 'URL Google Play Store harus berupa link valid (https://...).',
-			'st_appstore_url.url'     => 'URL Apple App Store harus berupa link valid (https://...).',
-		]);
 	}
 }

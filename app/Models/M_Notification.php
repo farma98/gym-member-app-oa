@@ -48,8 +48,7 @@ class M_Notification extends Model
 		return DB::table('tbl_notifications as n')
 			->leftJoin('tbl_users as u', 'n.user_id', '=', 'u.id')
 			->select('n.*', 'u.name as user_name', 'u.email as user_email')
-			->orderBy('n.id', 'desc')
-			->get();
+			->orderBy('n.id', 'desc');
 	}
 
 	public function getDetailDataById($id)

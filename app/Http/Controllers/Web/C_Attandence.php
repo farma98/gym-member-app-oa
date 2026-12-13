@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreAttendanceRequest;
 use App\Models\M_Attandence;
-use App\Models\M_Membership;
+use App\Services\AttendanceCheckInService;
+use App\Services\MembershipService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
@@ -12,15 +15,23 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 
-class C_Attandence
+class C_Attandence extends Controller
 {
 	protected $user;
-	protected $M_Attandence;
+	protected M_Attandence $M_Attandence;
+	protected AttendanceCheckInService $checkInService;
+	protected MembershipService $membershipService;
 
-	public function __construct(Request $request)
-	{
+	public function __construct(
+		Request $request,
+		M_Attandence $attendanceModel,
+		AttendanceCheckInService $checkInService,
+		MembershipService $membershipService
+	) {
 		$this->user = $request->user();
-		$this->M_Attandence = new M_Attandence();
+		$this->M_Attandence = $attendanceModel;
+		$this->checkInService = $checkInService;
+		$this->membershipService = $membershipService;
 	}
 
 	/**
@@ -121,15 +132,9 @@ class C_Attandence
 	/**
 	 * Store a newly created resource in storage.
 	 */
-	public function store(Request $request)
+	public function store(StoreAttendanceRequest $request)
 	{
 		checkAccess('gym_attandence', 'a_create');
-
-		$validator = $this->validationData($request);
-
-		if ($validator->fails()) {
-			return response()->json(['status' => false, 'errors' => $validator->errors()]);
-		}
 
 		if (!isGymAllowedForUser((int) $request->gym_id, $request->user())) {
 			return response()->json([
@@ -138,133 +143,31 @@ class C_Attandence
 			], 403);
 		}
 
-		$membership = M_Membership::find($request->membership_id);
-
-		if (!$membership) {
-			return response()->json([
-				'status' => false,
-				'message' => 'Membership not found.'
-			], 404);
-		}
-
-		if ($membership->m_status !== 'completed') {
-			return response()->json([
-				'status' => false,
-				'message' => 'Membership is not active.'
-			], 422);
-		}
-
-		$gym = $this->M_Attandence->getDataByPlanId($membership->plan_id, $request->gym_id);
-
-		if (!$gym) {
-			return response()->json([
-				'status' => false,
-				'message' => 'Gym or plan configuration not found.'
-			], 404);
-		}
-
-		// ✅ Check Data Must Range Start and End Membership
-		$atCheckIn = preg_match('/^\d{2}:\d{2}(:\d{2})?$/', trim((string) $request->at_check_in))
-			? Carbon::today()->setTimeFromTimeString($request->at_check_in)
-			: Carbon::parse($request->at_check_in);
-
-		$start   = Carbon::parse($membership->m_start_date)->startOfDay();
-		$end     = Carbon::parse($membership->m_end_date)->endOfDay();
-
-		if ($atCheckIn->lt($start) || $atCheckIn->gt($end)) {
-			return response()->json([
-				'status' => false,
-				'message' => 'Forbidden, data must be within membership period'
-			], 422);
-		}
-
-		// ✅ Check Data Exist By Day Max Per Gym
-		$existsDay = M_Attandence::where('membership_id', $request->membership_id)
-			->where('gym_id', $request->gym_id)
-			->whereDate('at_check_in', $atCheckIn->toDateString())
-			->count();
-
-		if ($gym->ps_daily_limit > 0 && $existsDay >= $gym->ps_daily_limit) {
-			return response()->json([
-				'status' => false,
-				'message' => 'Daily gym limit reached (' . $gym->ps_daily_limit . ' max times per day).'
-			], 422);
-		}
-
-		// ✅ Check Data Exist By Week Max Per Gym
-		$startDate = Carbon::parse($membership->m_start_date)->startOfDay();
-		$checkInDay = $atCheckIn->copy()->startOfDay();
-
-		// count difference from start to check-in date
-		$daysDiff = $startDate->diffInDays($checkInDay);
-
-		// count week index from start
-		$weekIndex = (int) floor($daysDiff / 7);
-
-		// range date week active
-		$weekStart = $startDate->copy()->addDays($weekIndex * 7);
-		$weekEnd   = $weekStart->copy()->addDays(6)->endOfDay();
-
-		$weeklyCount = M_Attandence::where('membership_id', $request->membership_id)
-			->where('gym_id', $request->gym_id)
-			->whereBetween('at_check_in', [$weekStart, $weekEnd])
-			->count();
-
-		if ($gym->ps_weekly_limit > 0 && $weeklyCount >= $gym->ps_weekly_limit) {
-			return response()->json([
-				'status' => false,
-				'message' => 'Weekly gym limit reached (' . $gym->ps_weekly_limit . ' max times per week).'
-			], 422);
-		}
-
-		// ✅ Check Credit Limit (total across all gyms for this membership)
-		$creditCost = (int) ($gym->ps_credit_limit ?? 0);
-		if ($membership->m_type === 'credit') {
-			$sumCredit = (int) M_Attandence::where('membership_id', $request->membership_id)
-				->sum('at_credit_used');
-
-			if (($sumCredit + $creditCost) > (int) $membership->m_remaining_credit) {
-				return response()->json([
-					'status' => false,
-					'message' => 'Credit limit reached (' . $membership->m_remaining_credit . ' max credits).'
-				], 422);
-			}
-		}
-
 		try {
-			DB::beginTransaction();
-
-			$data = M_Attandence::create([
-				'membership_id' => $request->membership_id,
-				'gym_id' => $request->gym_id,
-				'at_check_in' => $atCheckIn,
-				'at_credit_used' => $membership->m_type === 'credit' ? $creditCost : 0,
-				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now(),
-				'updated_at' => null,
-			]);
-
-			saveLogActivity($request->user()->id, 'Add', 'Attandence Data', "Add Attandence:\n" . json_encode($data, JSON_PRETTY_PRINT));
-
-			sendUserNotification(
-				(int) $membership->user_id,
-				'Check-in Berhasil',
-				'Anda berhasil check-in pada ' . $atCheckIn->format('d M Y H:i') . '. Selamat berlatih!',
-				'attendance',
-				(int) $request->user()->id
+			$result = $this->checkInService->checkIn(
+				(int) $request->membership_id,
+				(int) $request->gym_id,
+				(string) $request->at_check_in,
+				(int) $request->user()->id,
+				true
 			);
 
-			DB::commit();
+			if (!$result['ok']) {
+				return response()->json([
+					'status'  => false,
+					'message' => $result['message'],
+				], $result['http']);
+			}
+
 			return response()->json([
-				'status' => true,
-				'message' => "Data has been saved successfully."
+				'status'  => true,
+				'message' => 'Data has been saved successfully.',
 			], 200);
-		} catch (\Exception $e) {
-			DB::rollBack();
+		} catch (\Throwable $e) {
 			return response()->json([
-				'status' => false,
+				'status'  => false,
 				'message' => 'Failed To Add Data',
-				'error' => $e->getMessage()
+				'error'   => safeExceptionMessage($e),
 			]);
 		}
 	}
@@ -380,7 +283,7 @@ class C_Attandence
 		try {
 			DB::beginTransaction();
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
 			$atCheckIn = Carbon::today()->setTimeFromTimeString($request->at_check_in);
@@ -393,7 +296,7 @@ class C_Attandence
 				'updated_at' => Carbon::now(),
 			]);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -415,7 +318,7 @@ class C_Attandence
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -446,48 +349,24 @@ class C_Attandence
 			], 403);
 		}
 
-		if ($data->at_check_out !== null) {
-			return response()->json([
-				'status' => false,
-				'message' => 'Attendance already checked out.',
-			], 422);
-		}
-
 		try {
-			DB::beginTransaction();
+			$result = $this->checkInService->checkout($data, (int) $request->user()->id, true);
+			if (!$result['ok']) {
+				return response()->json([
+					'status'  => false,
+					'message' => $result['message'],
+				], $result['http']);
+			}
 
-			// 🔥 take data before updating
-			$before = $data->toArray();
-
-			$data->update([
-				'at_check_out' => Carbon::now(),
-				'updated_by' => $request->user()->id,
-				'updated_at' => Carbon::now(),
-			]);
-
-			// 🔥 retrieve data after update
-			$after = $data->fresh()->toArray();
-
-			saveLogActivity(
-				$request->user()->id,
-				'Update',
-				'Attandence Data',
-				"Update Attandence ID: {$id}\n" .
-					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
-					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
-			);
-
-			DB::commit();
 			return response()->json([
-				'status' => true,
+				'status'  => true,
 				'message' => 'Successfully Checkout!'
 			], 200);
-		} catch (\Exception $e) {
-			DB::rollBack();
+		} catch (\Throwable $e) {
 			return response()->json([
-				'status' => false,
+				'status'  => false,
 				'message' => 'Failed to update data!',
-				'error' => $e->getMessage()
+				'error'   => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -546,7 +425,7 @@ class C_Attandence
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to delete data!',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -571,88 +450,16 @@ class C_Attandence
 			], 422);
 		}
 
-		$token = trim((string) $request->token);
+		$result = $this->membershipService->verifyQrToken((string) $request->token, $request->user(), true);
 
-		$membership = DB::table('tbl_memberships as m')
-			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-			->select(
-				'm.id',
-				'm.user_id',
-				'm.plan_id',
-				'm.m_name',
-				'm.m_type',
-				'm.m_start_date',
-				'm.m_end_date',
-				'm.m_remaining_credit',
-				'm.m_remaining_duration',
-				'm.m_status',
-				'u.name as member_name',
-				'u.email as member_email',
-				'u.phone as member_phone',
-				'p.pl_name',
-				'p.pl_type'
-			)
-			->where('m.m_token', $token)
-			->first();
-
-		if (!$membership) {
+		if (!$result['ok']) {
 			return response()->json([
 				'status'  => false,
-				'message' => 'QR Code tidak valid atau token tidak ditemukan.',
-			], 404);
+				'message' => $result['message'],
+			], $result['http']);
 		}
 
-		if ($membership->m_status !== 'completed') {
-			return response()->json([
-				'status'  => false,
-				'message' => 'Membership belum aktif (status: ' . strtoupper($membership->m_status) . ').',
-			], 422);
-		}
-
-		if ($membership->m_end_date && Carbon::now()->startOfDay()->gt(Carbon::parse($membership->m_end_date)->endOfDay())) {
-			return response()->json([
-				'status'  => false,
-				'message' => 'Membership sudah kedaluwarsa pada ' . Carbon::parse($membership->m_end_date)->translatedFormat('d F Y') . '.',
-			], 422);
-		}
-
-		$usedCredit = (int) M_Attandence::where('membership_id', $membership->id)->sum('at_credit_used');
-		$remainingCredit = max(((int) $membership->m_remaining_credit) - $usedCredit, 0);
-
-		$scopedGymIds = getUserScopedGymIds($request->user());
-
-		$gymQuery = DB::table('tbl_plan_gyms as pg')
-			->join('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
-			->leftJoin('tbl_profit_gyms as ps', 'pg.id', '=', 'ps.plan_gym_id')
-			->where('pg.plan_id', $membership->plan_id)
-			->where('pg.pg_is_active', 1)
-			->where('g.g_is_active', 1)
-			->select(
-				'g.id',
-				'g.g_name',
-				'ps.ps_daily_limit',
-				'ps.ps_weekly_limit',
-				'ps.ps_credit_limit'
-			)
-			->orderBy('g.g_name');
-
-		if ($scopedGymIds !== null) {
-			if (empty($scopedGymIds)) {
-				$gyms = collect();
-			} else {
-				$gyms = $gymQuery->whereIn('g.id', $scopedGymIds)->get();
-			}
-		} else {
-			$gyms = $gymQuery->get();
-		}
-
-		if ($scopedGymIds !== null && $gyms->isEmpty()) {
-			return response()->json([
-				'status'  => false,
-				'message' => 'Paket member ini tidak mencakup cabang gym tempat Anda bertugas.',
-			], 422);
-		}
+		$membership = $result['data']['membership'];
 
 		return response()->json([
 			'status'  => true,
@@ -667,9 +474,9 @@ class C_Attandence
 				'start_date'       => $membership->m_start_date ? Carbon::parse($membership->m_start_date)->translatedFormat('d M Y') : '-',
 				'valid_until'      => $membership->m_end_date ? Carbon::parse($membership->m_end_date)->translatedFormat('d M Y') : '-',
 				'total_credit'     => (int) $membership->m_remaining_credit,
-				'used_credit'      => $usedCredit,
-				'remaining_credit' => $remainingCredit,
-				'gyms'             => $gyms,
+				'used_credit'      => $result['data']['used_credit'],
+				'remaining_credit' => $result['data']['remaining_credit'],
+				'gyms'             => $result['data']['gyms'],
 			],
 		], 200);
 	}

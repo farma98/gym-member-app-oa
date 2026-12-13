@@ -7,6 +7,7 @@ use App\Models\M_Attandence;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -24,52 +25,86 @@ class C_Dashboard extends Controller
 	/**
 	 * Display a listing of the resource.
 	 */
-	public function index()
+	public function index(Request $request)
 	{
-		$data['mostChoosePlan'] = $this->M_Dashboard->getMostChoosePlan();
-		$data['countSubscribe'] = $this->M_Dashboard->getCountSubscribe();
-		$data['countUnsubscribe'] = $this->M_Dashboard->getCountUnsubscribe();
-		$data['countGym'] = $this->M_Dashboard->getCountGym();
-		$data['countCustomer'] = $this->M_Dashboard->getCountCustomer();
-		$data['revenueThisMonth'] = $this->M_Dashboard->getRevenueThisMonth();
-		$data['totalRevenue'] = $this->M_Dashboard->getTotalRevenue();
-		$data['profitSummary'] = $this->M_Dashboard->getProfitSummary();
-		$data['pendingCounts'] = $this->M_Dashboard->getPendingCounts();
-		$data['title'] = "";
+		if (!canAccessWebPanel($request->user())) {
+			abort(403, 'Access denied.');
+		}
+
+		$scopedGymIds = getUserScopedGymIds($request->user());
+		$scopeKey = $scopedGymIds === null ? 'global' : ('gyms_' . implode('_', $scopedGymIds));
+
+		$buildKpi = function () use ($scopedGymIds): array {
+			return [
+				'mostChoosePlan'   => $this->M_Dashboard->getMostChoosePlan($scopedGymIds),
+				'countSubscribe'   => $this->M_Dashboard->getCountSubscribe($scopedGymIds),
+				'countUnsubscribe' => $this->M_Dashboard->getCountUnsubscribe($scopedGymIds),
+				'countGym'         => $this->M_Dashboard->getCountGym($scopedGymIds),
+				'countCustomer'    => $this->M_Dashboard->getCountCustomer($scopedGymIds),
+				'revenueThisMonth' => $this->M_Dashboard->getRevenueThisMonth($scopedGymIds),
+				'totalRevenue'     => $this->M_Dashboard->getTotalRevenue($scopedGymIds),
+				'profitSummary'    => $this->M_Dashboard->getProfitSummary($scopedGymIds),
+				'pendingCounts'    => $this->M_Dashboard->getPendingCounts($scopedGymIds),
+				'title'            => '',
+			];
+		};
+
+		$data = app()->environment('testing')
+			? $buildKpi()
+			: Cache::remember("dashboard_kpi_v1_{$scopeKey}", now()->addSeconds(60), $buildKpi);
 
 		return view('pages.home.dashboard.index', compact('data'));
 	}
 
-	public function chartByPlan()
+	public function chartByPlan(Request $request)
 	{
-		$data = $this->M_Dashboard->getChartByPlan();
+		if (!canAccessWebPanel($request->user())) {
+			abort(403, 'Access denied.');
+		}
+
+		$data = $this->M_Dashboard->getChartByPlan(getUserScopedGymIds($request->user()));
 
 		return response()->json($data);
 	}
 
-	public function chartByOrder()
+	public function chartByOrder(Request $request)
 	{
-		$data = $this->M_Dashboard->getChartByOrder();
+		if (!canAccessWebPanel($request->user())) {
+			abort(403, 'Access denied.');
+		}
+
+		$data = $this->M_Dashboard->getChartByOrder(getUserScopedGymIds($request->user()));
 
 		return response()->json($data);
 	}
 
-	public function listPayment()
+	public function listPayment(Request $request)
 	{
-		$data = $this->M_Dashboard->getListPayment();
+		if (!canAccessWebPanel($request->user())) {
+			abort(403, 'Access denied.');
+		}
+
+		$data = $this->M_Dashboard->getListPayment(getUserScopedGymIds($request->user()));
 
 		return response()->json($data);
 	}
 
-	public function listDemography()
+	public function listDemography(Request $request)
 	{
-		$data = $this->M_Dashboard->getListDemography();
+		if (!canAccessWebPanel($request->user())) {
+			abort(403, 'Access denied.');
+		}
+
+		$data = $this->M_Dashboard->getListDemography(getUserScopedGymIds($request->user()));
 
 		return response()->json($data);
 	}
 
 	public function listAttandence(Request $request)
 	{
+		if (!canAccessWebPanel($request->user())) {
+			abort(403, 'Access denied.');
+		}
 		if ($request->ajax()) {
 			$pagination = getDatatablePagination($request);
 

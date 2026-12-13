@@ -15,6 +15,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_User
 {
+	protected $user;
+	protected $M_User;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -171,7 +174,7 @@ class C_User
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed To Add Data',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -270,10 +273,10 @@ class C_User
 				$photoPath =  uploadSinglePhoto($request->photo, $data->photo, 'uploads/user', 'user_' . time() . '.jpg');
 			}
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
-			// 📝 Update Data User
+			// ðŸ“ Update Data User
 			$updateData = [
 				'name' => $request->name,
 				'username' => $request->username,
@@ -300,7 +303,7 @@ class C_User
 
 			$data->update($updateData);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -322,7 +325,7 @@ class C_User
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -383,7 +386,7 @@ class C_User
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to delete data!',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

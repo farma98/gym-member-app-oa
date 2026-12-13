@@ -2,30 +2,39 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ConfirmPaymentRequest;
 use App\Models\M_Membership;
 use App\Models\M_MembershipPayment;
 use App\Models\M_Setting;
+use App\Services\ImageUploadService;
+use App\Services\PaymentConfirmationService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
-use Yajra\DataTables\DataTables;
-use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Yajra\DataTables\DataTables;
 
-class C_MembershipPayment
+class C_MembershipPayment extends Controller
 {
 	protected $user;
-	protected $M_MembershipPayment;
+	protected M_MembershipPayment $M_MembershipPayment;
+	protected PaymentConfirmationService $paymentConfirmation;
+	protected ImageUploadService $imageUpload;
 
-	public function __construct(Request $request)
-	{
+	public function __construct(
+		Request $request,
+		M_MembershipPayment $membershipPaymentModel,
+		PaymentConfirmationService $paymentConfirmation,
+		ImageUploadService $imageUpload
+	) {
 		$this->user = $request->user();
-		$this->M_MembershipPayment = new M_MembershipPayment();
+		$this->M_MembershipPayment = $membershipPaymentModel;
+		$this->paymentConfirmation = $paymentConfirmation;
+		$this->imageUpload = $imageUpload;
 	}
 
 	/**
@@ -75,11 +84,11 @@ class C_MembershipPayment
 				->addColumn('pm_name', function ($row) {
 					if ($row->mp_proof_image && Storage::disk('public')->exists($row->mp_proof_image)) {
 						$photoUrl = asset('storage/' . $row->mp_proof_image);
-						return $row->pm_name . '<a href="' . $photoUrl . '" target="_blank" title="Lihat Bukti Pembayaran">'
+						return e($row->pm_name) . '<a href="' . e($photoUrl) . '" target="_blank" rel="noopener" title="Lihat Bukti Pembayaran">'
 							. ' (Lihat)'
 							. '</a>';
 					} else {
-						return '-';
+						return e($row->pm_name ?: '-');
 					}
 				})
 				->addColumn('mp_payment_date', function ($row) {
@@ -200,6 +209,13 @@ class C_MembershipPayment
 			]);
 		}
 
+		if (!isPlanAllowedForUser((int) ($data->plan_id ?? 0), $this->user)) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk transaksi cabang gym ini.'
+			], 403);
+		}
+
 		return response()->json([
 			'status' => true,
 			'message' => 'Data retrieved successfully.',
@@ -233,6 +249,13 @@ class C_MembershipPayment
 			]);
 		}
 
+		if (!isPlanAllowedForUser((int) ($data->plan_id ?? 0), $this->user)) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk transaksi cabang gym ini.'
+			], 403);
+		}
+
 		return response()->json([
 			'status' => true,
 			'message' => 'Data retrieved successfully.',
@@ -248,13 +271,20 @@ class C_MembershipPayment
 	{
 		checkAccess('gym_transaction', 'a_update');
 
-		$data = M_MembershipPayment::find($id);
+		$data = M_MembershipPayment::with('membership')->find($id);
 
 		if (!$data) {
 			return response()->json([
 				'status' => false,
 				'message' => 'Forbidden, Data not found!',
 			]);
+		}
+
+		if (!isPlanAllowedForUser((int) ($data->membership->plan_id ?? 0), $request->user())) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk transaksi cabang gym ini.',
+			], 403);
 		}
 
 		$validator = $this->validationData($request, $id);
@@ -266,11 +296,11 @@ class C_MembershipPayment
 		try {
 			DB::beginTransaction();
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
 			if ($request->hasFile('photo')) {
-				$photoPath =  uploadSinglePhoto($request->photo, $data->mp_proof_image, 'uploads/payment', 'payment_' . time() . '.jpg');
+				$photoPath = $this->imageUpload->uploadSingle($request->photo, $data->mp_proof_image, 'uploads/payment', 'payment_' . time() . '.jpg');
 			}
 
 			$updateData = [
@@ -286,7 +316,7 @@ class C_MembershipPayment
 
 			$data->update($updateData);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -308,7 +338,7 @@ class C_MembershipPayment
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -337,13 +367,24 @@ class C_MembershipPayment
 			]);
 		}
 
-		$data = DB::table('tbl_membership_payments')->where('id', $id)->select('id', 'mp_status')->first();
+		$data = DB::table('tbl_membership_payments as mp')
+			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
+			->where('mp.id', $id)
+			->select('mp.id', 'mp.mp_status', 'm.plan_id')
+			->first();
 
 		if (!$data) {
 			return response()->json([
 				'status' => false,
 				'message' => 'Data not found.'
 			]);
+		}
+
+		if (!isPlanAllowedForUser((int) ($data->plan_id ?? 0), $this->user)) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk transaksi cabang gym ini.'
+			], 403);
 		}
 
 		return response()->json([
@@ -357,138 +398,39 @@ class C_MembershipPayment
 	/**
 	 * confirm the specified resource in storage.
 	 */
-	public function confirm(Request $request, $id)
+	public function confirm(ConfirmPaymentRequest $request, $id)
 	{
 		checkAccess('gym_transaction', 'a_update');
 
 		try {
-			DB::beginTransaction();
-
-			$request->validate([
-				'mp_status' => 'required|in:pending,failed,completed',
-			]);
-
 			$membershipPayment = M_MembershipPayment::findOrFail($id);
 			$membership = M_Membership::with('plan')->findOrFail($membershipPayment->membership_id);
 
-			$membershipPayment->update([
-				'mp_status'  => $request->mp_status,
-				'updated_by' => $request->user()->id,
-				'updated_at' => now(),
-			]);
-
-			$m_status = match ($request->mp_status) {
-				'pending'   => 'pending',
-				'failed'    => 'failed',
-				'completed' => 'completed',
-				default     => 'pending',
-			};
-
-			$startDate = null;
-			$endDate   = null;
-
-			if ($m_status === 'completed') {
-				$startDate = now();
-				if ($membership->m_type === 'duration') {
-					$months = (int) ($membership->plan->pl_duration_month ?? 1);
-					$endDate = $startDate->copy()->addMonths(max($months, 1));
-				} else {
-					$validDays = (int) ($membership->m_valid_day ?: ($membership->plan->pl_valid_day ?? 30));
-					$endDate = $startDate->copy()->addDays(max($validDays, 1));
-				}
+			if (!isPlanAllowedForUser((int) ($membership->plan_id ?? 0), $request->user())) {
+				return response()->json([
+					'status'  => false,
+					'message' => 'Akses ditolak untuk mengonfirmasi transaksi cabang gym ini.',
+				], 403);
 			}
 
-			$dataUpdate = [
-				'm_status'     => $m_status,
-				'm_start_date' => $startDate,
-				'm_end_date'   => $endDate,
-				'updated_by'   => $request->user()->id,
-				'updated_at'   => now(),
-			];
-
-			if ($m_status === 'completed') {
-				$token = $membership->m_token ?: Str::uuid()->toString();
-				$membership->m_token = $token;
-
-				// Set opsi QR Code
-				$options = new QROptions([
-					'version'     => 5,
-					'eccLevel'    => QRCode::ECC_H,
-					'scale'       => 6,
-					'outputType'  => QRCode::OUTPUT_IMAGE_PNG,
-					'imageBase64' => false,
-				]);
-
-				// Generate QR Code
-				$qrcode = new QRCode($options);
-				$imageData = $qrcode->render($token);
-
-				// Simpan konsisten di public disk (storage/app/public/uploads/qrcode)
-				Storage::disk('public')->makeDirectory('uploads/qrcode');
-				$filename = 'member_' . $membership->id . '_' . Str::random(8) . '.png';
-				$relativePath = 'uploads/qrcode/' . $filename;
-				Storage::disk('public')->put($relativePath, $imageData);
-
-				// Hapus QR lama jika ada
-				if ($membership->m_qrcode_path && $membership->m_qrcode_path !== $relativePath) {
-					deleteSinglePhoto($membership->m_qrcode_path);
-				}
-
-				$base64 = 'data:image/png;base64,' . base64_encode($imageData);
-
-				$dataUpdate['m_qrcode_path']   = $relativePath;
-				$dataUpdate['m_qrcode_base64'] = $base64;
-				$dataUpdate['m_token']         = $token;
-			}
-
-			if (in_array($m_status, ['failed', 'pending'])) {
-				$dataUpdate['m_start_date'] = null;
-				$dataUpdate['m_end_date']   = null;
-			}
-
-			$previousStatus = $membership->m_status;
-			$membership->update($dataUpdate);
-
-			if ($m_status === 'completed') {
-				recordProfitTransactionsForPayment($membershipPayment, $membership, (int) $request->user()->id);
-				if ($previousStatus !== 'completed') {
-					sendUserNotification(
-						(int) $membership->user_id,
-						'Pembayaran Dikonfirmasi',
-						"Membership {$membership->m_name} Anda telah aktif hingga " . ($endDate ? $endDate->format('d M Y') : '-') . '. QR Code siap digunakan.',
-						'payment',
-						(int) $request->user()->id
-					);
-				}
-			} elseif ($m_status === 'failed' && $previousStatus !== 'failed') {
-				sendUserNotification(
-					(int) $membership->user_id,
-					'Pembayaran Ditolak',
-					"Pembayaran untuk paket {$membership->m_name} berstatus gagal. Silakan periksa bukti pembayaran atau hubungi admin.",
-					'payment',
-					(int) $request->user()->id
-				);
-			}
-
-			saveLogActivity(
-				$request->user()->id,
-				'Update',
-				'Membership Payment Confirm',
-				"Confirm Payment ID: {$membershipPayment->id} -> {$m_status}"
+			$result = $this->paymentConfirmation->confirm(
+				$membershipPayment,
+				$membership,
+				$request->validated('mp_status'),
+				(int) $request->user()->id,
+				true
 			);
 
-			DB::commit();
 			return response()->json([
 				'status'  => true,
 				'message' => 'Membership status updated successfully.',
-				'data'    => $membership->fresh(),
+				'data'    => $result['membership'],
 			]);
 		} catch (\Throwable $e) {
-			DB::rollBack();
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

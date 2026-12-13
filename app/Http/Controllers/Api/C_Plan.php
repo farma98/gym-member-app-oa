@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 
 class C_Plan
 {
+	protected $M_Plan;
+
 	public function __construct(Request $request)
 	{
 		$this->M_Plan = new M_Plan();

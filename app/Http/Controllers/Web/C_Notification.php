@@ -15,6 +15,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_Notification
 {
+	protected $user;
+	protected $M_Notification;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();

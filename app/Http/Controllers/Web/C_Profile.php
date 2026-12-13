@@ -2,27 +2,34 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ChangePasswordRequest;
+use App\Http\Requests\UpdateProfileRequest;
 use App\Models\M_Membership;
 use App\Models\M_User;
+use App\Services\ImageUploadService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
-class C_Profile
+class C_Profile extends Controller
 {
 	protected $user;
-	protected $M_Membership;
+	protected M_Membership $M_Membership;
+	protected ImageUploadService $imageUpload;
 
-	public function __construct(Request $request)
-	{
+	public function __construct(
+		Request $request,
+		M_Membership $membershipModel,
+		ImageUploadService $imageUpload
+	) {
 		$this->user = $request->user();
-		$this->M_Membership = new M_Membership();
+		$this->M_Membership = $membershipModel;
+		$this->imageUpload = $imageUpload;
 	}
 
 	/**
@@ -48,7 +55,7 @@ class C_Profile
 	/**
 	 * Update profil milik user yang sedang login (nama, username, email, phone, address, foto).
 	 */
-	public function updateProfile(Request $request)
+	public function updateProfile(UpdateProfileRequest $request)
 	{
 		checkAccess('profile', 'a_read');
 
@@ -60,32 +67,6 @@ class C_Profile
 				'status'  => false,
 				'message' => 'Data pengguna tidak ditemukan.',
 			], 404);
-		}
-
-		$validator = Validator::make($request->all(), [
-			'name'     => 'required|string|max:100',
-			'username' => ['required', 'string', 'max:50', Rule::unique('tbl_users', 'username')->ignore($userModel->id)],
-			'email'    => ['required', 'email', 'max:100', Rule::unique('tbl_users', 'email')->ignore($userModel->id)],
-			'phone'    => 'nullable|string|max:20',
-			'address'  => 'nullable|string|max:255',
-			'photo'    => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-		], [
-			'name.required'     => 'Nama lengkap wajib diisi.',
-			'username.required' => 'Username wajib diisi.',
-			'username.unique'   => 'Username sudah digunakan pengguna lain.',
-			'email.required'    => 'Email wajib diisi.',
-			'email.email'       => 'Format email tidak valid.',
-			'email.unique'      => 'Email sudah digunakan pengguna lain.',
-			'photo.image'       => 'File foto harus berupa gambar.',
-			'photo.max'         => 'Ukuran foto maksimal 2MB.',
-		]);
-
-		if ($validator->fails()) {
-			return response()->json([
-				'status'  => false,
-				'message' => 'Validasi gagal. Mohon periksa kembali input Anda.',
-				'errors'  => $validator->errors(),
-			], 422);
 		}
 
 		try {
@@ -104,7 +85,7 @@ class C_Profile
 			$photoPath = $userModel->photo;
 			if ($request->hasFile('photo')) {
 				$filename = 'user_' . $userModel->id . '_' . time() . '.jpg';
-				$photoPath = uploadSinglePhoto($request->file('photo'), $userModel->photo, 'profile', $filename);
+				$photoPath = $this->imageUpload->uploadSingle($request->file('photo'), $userModel->photo, 'profile', $filename);
 			}
 
 			$userModel->update([
@@ -177,7 +158,7 @@ class C_Profile
 			return response()->json([
 				'status'  => false,
 				'message' => 'Gagal memperbarui profil.',
-				'error'   => $e->getMessage(),
+				'error'   => safeExceptionMessage($e),
 			], 500);
 		}
 	}
@@ -185,7 +166,7 @@ class C_Profile
 	/**
 	 * Ganti password milik user yang sedang login dengan verifikasi password lama.
 	 */
-	public function changePassword(Request $request)
+	public function changePassword(ChangePasswordRequest $request)
 	{
 		checkAccess('profile', 'a_read');
 
@@ -197,25 +178,6 @@ class C_Profile
 				'status'  => false,
 				'message' => 'Data pengguna tidak ditemukan.',
 			], 404);
-		}
-
-		$validator = Validator::make($request->all(), [
-			'current_password' => 'required|string',
-			'new_password'     => 'required|string|min:8|confirmed|different:current_password',
-		], [
-			'current_password.required' => 'Password saat ini wajib diisi.',
-			'new_password.required'     => 'Password baru wajib diisi.',
-			'new_password.min'          => 'Password baru minimal 8 karakter.',
-			'new_password.confirmed'    => 'Konfirmasi password baru tidak cocok.',
-			'new_password.different'    => 'Password baru harus berbeda dari password saat ini.',
-		]);
-
-		if ($validator->fails()) {
-			return response()->json([
-				'status'  => false,
-				'message' => $validator->errors()->first(),
-				'errors'  => $validator->errors(),
-			], 422);
 		}
 
 		if (!Hash::check($request->current_password, $userModel->password)) {
@@ -254,7 +216,7 @@ class C_Profile
 			return response()->json([
 				'status'  => false,
 				'message' => 'Gagal mengubah password.',
-				'error'   => $e->getMessage(),
+				'error'   => safeExceptionMessage($e),
 			], 500);
 		}
 	}

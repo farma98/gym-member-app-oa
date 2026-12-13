@@ -13,6 +13,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_Plan
 {
+	protected $user;
+	protected $M_Plan;
+
 	/**
 	 * Display a listing of the resource.
 	 */
@@ -172,7 +175,7 @@ class C_Plan
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed To Add Data',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -274,7 +277,7 @@ class C_Plan
 				]);
 			}
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
 			$data->update([
@@ -290,7 +293,7 @@ class C_Plan
 				'updated_at' => Carbon::now(),
 			]);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -312,7 +315,7 @@ class C_Plan
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -364,7 +367,7 @@ class C_Plan
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to delete data!',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

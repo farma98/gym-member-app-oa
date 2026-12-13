@@ -13,6 +13,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_ProfitGym
 {
+	protected $user;
+	protected $M_ProfitGym;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -50,7 +53,7 @@ class C_ProfitGym
 			return DataTables::of($data)
 				->addIndexColumn()
 				->addColumn('pl_name', function ($row) {
-					return $row->pl_name . '</br>' . ' (' . $row->pl_type . ')';
+					return e($row->pl_name) . '<br>(' . e($row->pl_type) . ')';
 				})
 				->addColumn('ps_app_flat_fee', function ($row) {
 					return formatRupiah($row->ps_app_flat_fee);
@@ -165,7 +168,7 @@ class C_ProfitGym
 		try {
 			DB::beginTransaction();
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
 			$data->update([
@@ -180,7 +183,7 @@ class C_ProfitGym
 				'updated_at' => Carbon::now(),
 			]);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -202,7 +205,7 @@ class C_ProfitGym
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

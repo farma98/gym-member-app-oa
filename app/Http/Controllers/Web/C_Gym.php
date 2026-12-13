@@ -17,6 +17,9 @@ use Intervention\Image\ImageManager;
 
 class C_Gym
 {
+	protected $user;
+	protected $M_Gym;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -187,7 +190,7 @@ class C_Gym
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed To Add Data',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -289,7 +292,7 @@ class C_Gym
 				$photoPath =  uploadSinglePhoto($request->g_photo, $data->g_photo, 'uploads/gym', 'gym_' . time() . '.jpg');
 			}
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
 			$updateData = [
@@ -316,7 +319,7 @@ class C_Gym
 
 			$data->update($updateData);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -351,7 +354,7 @@ class C_Gym
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -408,7 +411,7 @@ class C_Gym
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to delete data!',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

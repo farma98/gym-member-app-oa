@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Http\Controllers\Controller;
 use App\Models\M_Membership;
 use App\Models\M_MembershipPayment;
 use App\Models\M_PaymentMethod;
 use App\Models\M_Plan;
+use App\Services\MembershipService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
@@ -14,12 +16,20 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\DataTables;
 
-class C_Membership
+class C_Membership extends Controller
 {
-	public function __construct(Request $request)
-	{
+	protected $user;
+	protected M_Membership $M_Membership;
+	protected MembershipService $membershipService;
+
+	public function __construct(
+		Request $request,
+		M_Membership $membershipModel,
+		MembershipService $membershipService
+	) {
 		$this->user = $request->user();
-		$this->M_Membership = new M_Membership();
+		$this->M_Membership = $membershipModel;
+		$this->membershipService = $membershipService;
 	}
 
 	/**
@@ -148,84 +158,36 @@ class C_Membership
 	{
 		checkAccess('gym_membership', 'a_create');
 
-		// ✅ Check Data Exist by status pending
-		$existsPending = M_Membership::where('user_id', $request->user_id)
-			->where('m_status', 'pending')
-			->exists();
-
-		if ($existsPending) {
-			return response()->json([
-				'status' => false,
-				'message' => 'This user is already assigned to membership status pending.'
-			]);
-		}
-
-		// ✅ Check Data Exist by status completed
-		$existsCompleted = M_Membership::where('user_id', $request->user_id)
-			->where('m_status', 'completed')
-			->where('m_end_date', '>=', Carbon::now()->format('Y-m-d'))
-			->exists();
-
-		if ($existsCompleted) {
-			return response()->json([
-				'status' => false,
-				'message' => 'This user is already assigned to membership status still active.'
-			]);
-		}
-
 		$validator = $this->validationData($request);
-
 		if ($validator->fails()) {
 			return response()->json(['status' => false, 'errors' => $validator->errors()]);
 		}
 
 		try {
-			DB::beginTransaction();
+			$result = $this->membershipService->createWithPendingPayment(
+				(int) $request->user_id,
+				(int) $request->plan_id,
+				(int) $request->payment_method_id,
+				(int) $request->user()->id,
+				true
+			);
 
-			$plan = M_Plan::find($request->plan_id);
-			$paymentMethod = M_PaymentMethod::find($request->payment_method_id);
+			if (!$result['ok']) {
+				return response()->json([
+					'status'  => false,
+					'message' => $result['message'],
+				]);
+			}
 
-			$data = M_Membership::create([
-				'user_id' => $request->user_id,
-				'plan_id' => $request->plan_id,
-				'm_name' => $plan->pl_name,
-				'm_type' => $plan->pl_type,
-				'm_remaining_credit' => $plan->pl_type === 'credit' ? ($plan->pl_credit_amount ?? 0) : 0,
-				'm_remaining_duration' => $plan->pl_type === 'duration' ? (($plan->pl_duration_month ?? 1) * 30) : 0,
-				'm_valid_day' => $plan->pl_valid_day ?? 0,
-				'm_status' => 'pending',
-				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now(),
-				'updated_at' => null,
-			]);
-
-			saveLogActivity($request->user()->id, 'Add', 'Membership Data', "Add Membership:\n" . json_encode($data, JSON_PRETTY_PRINT));
-
-			$payment = M_MembershipPayment::create([
-				'membership_id' => $data->id,
-				'payment_method_id' => $request->payment_method_id,
-				'mp_amount' => $plan->pl_price,
-				'mp_status' => 'pending',
-				'mp_name' => $plan->pl_name,
-				'mp_transaction_reference' => 'TRX-' . strtoupper(uniqid()),
-				'created_by' => $request->user()->id,
-				'created_at' => Carbon::now(),
-				'updated_at' => null,
-			]);
-
-			saveLogActivity($request->user()->id, 'Add', 'Membership Payment Data', "Add Membership Payment:\n" . json_encode($payment, JSON_PRETTY_PRINT));
-
-			DB::commit();
 			return response()->json([
-				'status' => true,
-				'message' => "Data has been saved successfully."
+				'status'  => true,
+				'message' => 'Data has been saved successfully.',
 			], 200);
-		} catch (\Exception $e) {
-			DB::rollBack();
+		} catch (\Throwable $e) {
 			return response()->json([
-				'status' => false,
+				'status'  => false,
 				'message' => 'Failed To Add Data',
-				'error' => $e->getMessage()
+				'error'   => safeExceptionMessage($e),
 			]);
 		}
 	}
@@ -323,7 +285,7 @@ class C_Membership
 			$plan = M_Plan::find($request->plan_id);
 			$paymentMethod = M_PaymentMethod::find($request->payment_method_id);
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
 			$data->update([
@@ -339,7 +301,7 @@ class C_Membership
 				'updated_at' => Carbon::now(),
 			]);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -388,7 +350,7 @@ class C_Membership
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -426,7 +388,7 @@ class C_Membership
 				'updated_at' => Carbon::now(),
 			]);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -448,7 +410,7 @@ class C_Membership
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to update data!',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -508,7 +470,7 @@ class C_Membership
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to delete data!',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

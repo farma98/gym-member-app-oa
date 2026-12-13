@@ -85,12 +85,13 @@ class M_GymReview extends Model
 
 		if ($gymIds !== null) {
 			if (empty($gymIds)) {
-				return collect();
+				$query->whereRaw('1 = 0');
+			} else {
+				$query->whereIn('gr.gym_id', $gymIds);
 			}
-			$query->whereIn('gr.gym_id', $gymIds);
 		}
 
-		return $query->get();
+		return $query;
 	}
 
 	public function getAllDataApi()

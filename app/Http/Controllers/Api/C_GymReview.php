@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Validator;
 
 class C_GymReview
 {
+	protected $M_GymReview;
+
 	public function __construct()
 	{
 		$this->M_GymReview = new M_GymReview();

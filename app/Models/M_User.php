@@ -58,6 +58,11 @@ class M_User extends Authenticatable
 	protected $hidden = [
 		'password',
 		'remember_token',
+		'otp_code',
+		'otp_expired_at',
+		'login_attempt',
+		'is_locked',
+		'locked_at',
 	];
 
 	/**
@@ -108,7 +113,7 @@ class M_User extends Authenticatable
 			->select('u.id', 'u.name', 'u.username', 'u.email', 'u.phone', 'u.status', 'r.r_name', 'u.photo')
 			->leftJoin('tbl_roles as r', 'u.role_id', '=', 'r.id')
 			->where('u.id', '!=', 1)
-			->orderBy('u.created_at', 'desc')->get();
+			->orderBy('u.created_at', 'desc');
 	}
 
 	public function getDetailDataById($id)

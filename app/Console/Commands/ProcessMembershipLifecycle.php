@@ -34,10 +34,10 @@ class ProcessMembershipLifecycle extends Command
 		$expiredCount = 0;
 		$reminderCount = 0;
 
-		// 1. Auto-Expire membership aktif yang sudah melewati m_end_date
+		// 1. Auto-Expire membership aktif yang sudah melewati m_end_date (perbandingan langsung sargable)
 		$overdueMemberships = M_Membership::where('m_status', 'completed')
 			->whereNotNull('m_end_date')
-			->whereDate('m_end_date', '<', $todayStr)
+			->where('m_end_date', '<', $todayStr)
 			->get();
 
 		foreach ($overdueMemberships as $membership) {
@@ -60,12 +60,16 @@ class ProcessMembershipLifecycle extends Command
 			$expiredCount++;
 		}
 
-		// 2. Pengingat H-7 dan H-3 sebelum membership berakhir (idempoten per hari)
+		// 2. Pengingat H-7 dan H-3 sebelum membership berakhir (idempoten per hari, range index-friendly)
+		$todayStart = $today->copy()->startOfDay();
+		$todayEnd = $today->copy()->endOfDay();
+
 		foreach ([7, 3] as $daysBefore) {
 			$targetDate = $today->copy()->addDays($daysBefore)->toDateString();
 			$expiringMemberships = M_Membership::where('m_status', 'completed')
 				->whereNotNull('m_end_date')
-				->whereDate('m_end_date', $targetDate)
+				->where('m_end_date', '>=', $targetDate)
+				->where('m_end_date', '<=', $targetDate . ' 23:59:59')
 				->get();
 
 			foreach ($expiringMemberships as $membership) {
@@ -77,7 +81,7 @@ class ProcessMembershipLifecycle extends Command
 					->where('nt_type', 'membership')
 					->where('nt_title', $title)
 					->where('nt_message', $message)
-					->whereDate('created_at', $todayStr)
+					->whereBetween('created_at', [$todayStart, $todayEnd])
 					->exists();
 
 				if ($alreadySent) {
@@ -96,16 +100,21 @@ class ProcessMembershipLifecycle extends Command
 			}
 		}
 
+		// 3. Pruning otomatis sesi login kadaluarsa agar tbl_login_sessions tetap ramping
+		$prunedSessions = DB::table('tbl_login_sessions')
+			->where('expired_at', '<', Carbon::now())
+			->delete();
+
 		if (($expiredCount > 0 || $reminderCount > 0) && $systemActorId) {
 			saveLogActivity(
 				$systemActorId,
 				'Scheduler',
 				'Membership Lifecycle',
-				"Auto-expire: {$expiredCount} membership dinonaktifkan, Reminder H-7/H-3 terkirim: {$reminderCount}."
+				"Auto-expire: {$expiredCount} membership dinonaktifkan, Reminder H-7/H-3 terkirim: {$reminderCount}, Sesi kadaluarsa dibersihkan: {$prunedSessions}."
 			);
 		}
 
-		$this->info("Membership lifecycle selesai diproses. Expired: {$expiredCount}, Reminder terkirim: {$reminderCount}.");
+		$this->info("Membership lifecycle selesai diproses. Expired: {$expiredCount}, Reminder terkirim: {$reminderCount}, Sesi dibersihkan: {$prunedSessions}.");
 
 		return self::SUCCESS;
 	}

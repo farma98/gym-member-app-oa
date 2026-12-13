@@ -79,10 +79,6 @@ class M_MembershipPayment extends Model
 
 	public function getAllData(?array $gymIds = null)
 	{
-		if ($gymIds !== null && empty($gymIds)) {
-			return collect();
-		}
-
 		$query = DB::table('tbl_membership_payments as mp')
 			->select('mp.id', 'mp.mp_payment_date', 'mp.mp_amount', 'mp.mp_status', 'u.name', 'mp.mp_name', 'm.m_type', 'pm.pm_name', 'mp.mp_proof_image', 'm.m_qrcode_path')
 			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
@@ -92,21 +88,25 @@ class M_MembershipPayment extends Model
 			->orderBy('mp.created_at', 'desc');
 
 		if ($gymIds !== null) {
-			$query->whereExists(function ($sub) use ($gymIds) {
-				$sub->select(DB::raw(1))
-					->from('tbl_plan_gyms as pg')
-					->whereColumn('pg.plan_id', 'm.plan_id')
-					->whereIn('pg.gym_id', $gymIds);
-			});
+			if (empty($gymIds)) {
+				$query->whereRaw('1 = 0');
+			} else {
+				$query->whereExists(function ($sub) use ($gymIds) {
+					$sub->select(DB::raw(1))
+						->from('tbl_plan_gyms as pg')
+						->whereColumn('pg.plan_id', 'm.plan_id')
+						->whereIn('pg.gym_id', $gymIds);
+				});
+			}
 		}
 
-		return $query->get();
+		return $query;
 	}
 
 	public function getDetailDataById($id)
 	{
 		return DB::table('tbl_membership_payments as mp')
-			->select('mp.id', 'mp.membership_id', 'mp.payment_method_id', 'mp.mp_payment_date', 'mp.mp_amount', 'mp.mp_status', 'mp.mp_note', 'mp.mp_proof_image', 'u.name', 'mp.mp_name', 'm.m_type', 'pm.pm_name')
+			->select('mp.id', 'mp.membership_id', 'mp.payment_method_id', 'mp.mp_payment_date', 'mp.mp_amount', 'mp.mp_status', 'mp.mp_note', 'mp.mp_proof_image', 'u.name', 'mp.mp_name', 'm.m_type', 'm.plan_id', 'pm.pm_name')
 			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
 			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
@@ -115,9 +115,9 @@ class M_MembershipPayment extends Model
 			->first();
 	}
 
-	public function getAllDataApi()
+	public function getAllDataApi(?array $gymIds = null)
 	{
-		return DB::table('tbl_membership_payments as mp')
+		$query = DB::table('tbl_membership_payments as mp')
 			->select(
 				'mp.id',
 				'mp.membership_id',
@@ -131,6 +131,7 @@ class M_MembershipPayment extends Model
 				'mp.created_by',
 				'mp.created_at',
 				'm.user_id',
+				'm.plan_id',
 				'm.m_type',
 				'm.m_qrcode_path',
 				'm.m_qrcode_base64',
@@ -141,6 +142,21 @@ class M_MembershipPayment extends Model
 			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
 			->orderBy('mp.created_at', 'desc');
+
+		if ($gymIds !== null) {
+			if (empty($gymIds)) {
+				$query->whereRaw('1 = 0');
+			} else {
+				$query->whereExists(function ($sub) use ($gymIds) {
+					$sub->select(DB::raw(1))
+						->from('tbl_plan_gyms as pg')
+						->whereColumn('pg.plan_id', 'm.plan_id')
+						->whereIn('pg.gym_id', $gymIds);
+				});
+			}
+		}
+
+		return $query;
 	}
 
 	public function getDataByUserIdApi($userId)

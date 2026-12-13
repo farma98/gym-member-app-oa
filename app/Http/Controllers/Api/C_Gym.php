@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 
 class C_Gym
 {
+	protected $M_Gym;
+
 	public function __construct(Request $request)
 	{
 		$this->M_Gym = new M_Gym();

@@ -90,7 +90,7 @@ class M_Membership extends Model
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
 			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
 			->leftJoin('tbl_membership_payments as mp', 'm.id', '=', 'mp.membership_id')
-			->orderBy('m.created_at', 'desc')->get();
+			->orderBy('m.created_at', 'desc');
 	}
 
 	public function getDataByUserId($id)
@@ -101,7 +101,7 @@ class M_Membership extends Model
 			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
 			->leftJoin('tbl_membership_payments as mp', 'm.id', '=', 'mp.membership_id')
 			->where('m.user_id', $id)
-			->orderBy('m.created_at', 'desc')->get();
+			->orderBy('m.created_at', 'desc');
 	}
 
 	public function getDetailDataById($id)

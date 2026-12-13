@@ -82,8 +82,7 @@ class M_ProfitGym extends Model
 			->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
 			->leftJoin('tbl_plans as p', 'pg.plan_id', '=', 'p.id')
 			->select('ps.*', 'g.g_name', 'p.pl_name', 'p.pl_type', 'pg.pg_is_active')
-			->orderBy('pg.created_at', 'desc')
-			->get();
+			->orderBy('pg.created_at', 'desc');
 	}
 
 	public function getDetailDataById($id)

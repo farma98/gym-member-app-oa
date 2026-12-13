@@ -28,10 +28,7 @@ use App\Http\Middleware\AutoLogoutIfIdle;
 use App\Http\Middleware\CheckAccess;
 use App\Http\Middleware\CheckLogin;
 use App\Http\Middleware\VerifySessionToken;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Session;
 
 Route::get('/', [C_Landing::class, 'index'])->name('landing');
 Route::get('/login', [C_Auth::class, 'index'])->name('login')->middleware(CheckLogin::class);
@@ -41,35 +38,12 @@ Route::prefix('auth')->group(function () {
 	Route::post('/logout', [C_Auth::class, 'logout'])->name('auth.logout');
 });
 
-Route::get('/ping-session', function () {
-	return response()->json(['ping' => true]);
-})->middleware(['web', \App\Http\Middleware\AutoLogoutIfIdle::class]);
+Route::get('/ping-session', [C_Auth::class, 'pingSession'])
+	->name('auth.pingSession')
+	->middleware(['web', AutoLogoutIfIdle::class]);
 
-Route::post('/auto-logout', function () {
-	$user = session('user') ?? Auth::user();
-	$token = Session::get('session_token');
-
-	if ($user) {
-		DB::table('tbl_users')->where('email', $user->email)->update([
-			'is_logged_in'   => false,
-			'remember_token' => null,
-		]);
-	}
-
-	// Delete Session From tbl_login_sessions When Use Token
-	if ($token) {
-		DB::table('tbl_login_sessions')->where('session_token', $token)->delete();
-	} elseif ($user) {
-		DB::table('tbl_login_sessions')->where('email', $user->email)->delete();
-	}
-
-	cookie()->queue(cookie()->forget('remember_me_token'));
-
-	Session::flush();
-	Auth::logout();
-
-	return response()->json(['status' => 'logged_out']);
-});
+Route::post('/auto-logout', [C_Auth::class, 'autoLogout'])
+	->name('auth.autoLogout');
 
 Route::group(
 	['middleware' => [CheckAccess::class, AutoLogoutIfIdle::class, VerifySessionToken::class]],
@@ -277,10 +251,6 @@ Route::group(
 
 		Route::prefix('audit_log')->group(function () {
 			Route::get('/', [C_AuditLog::class, 'index'])->name('audit_log');
-			Route::post('/store', [C_AuditLog::class, 'store'])->name('audit_log.store');
-			Route::get('/edit/{id}', [C_AuditLog::class, 'edit'])->name('audit_log.edit');
-			Route::put('/update/{id}', [C_AuditLog::class, 'update'])->name('audit_log.update');
-			Route::delete('/destroy/{id}', [C_AuditLog::class, 'destroy'])->name('audit_log.destroy');
 			Route::get('/show/{id}', [C_AuditLog::class, 'show'])->name('audit_log.show');
 		});
 

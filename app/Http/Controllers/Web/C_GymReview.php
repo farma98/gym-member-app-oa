@@ -62,8 +62,8 @@ class C_GymReview
 
 					for ($i = 1; $i <= 5; $i++) {
 						$stars .= $i <= $rating
-							? '<span style="color:#ffc107; font-size:24px;">★</span>'
-							: '<span style="color:#e4e5e9; font-size:24px;">★</span>';
+							? '<span style="color:#ffc107; font-size:24px;">â˜…</span>'
+							: '<span style="color:#e4e5e9; font-size:24px;">â˜…</span>';
 					}
 
 					return $stars;
@@ -135,7 +135,7 @@ class C_GymReview
 			return response()->json(['status' => false, 'errors' => $validator->errors()]);
 		}
 
-		// ✅ Check Data 
+		// âœ… Check Data 
 		$existsDay = M_GymReview::where('membership_id', $request->membership_id)
 			->where('gym_id', $request->gym_id)
 			->exists();
@@ -186,7 +186,7 @@ class C_GymReview
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed To Add Data',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -305,7 +305,7 @@ class C_GymReview
 		try {
 			DB::beginTransaction();
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
 			$data->update([
@@ -318,7 +318,7 @@ class C_GymReview
 				'updated_at' => Carbon::now(),
 			]);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -353,7 +353,7 @@ class C_GymReview
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -417,7 +417,7 @@ class C_GymReview
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to delete data!',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

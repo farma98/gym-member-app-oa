@@ -78,12 +78,13 @@ class M_Attandence extends Model
 
 		if ($gymIds !== null) {
 			if (empty($gymIds)) {
-				return collect();
+				$query->whereRaw('1 = 0');
+			} else {
+				$query->whereIn('at.gym_id', $gymIds);
 			}
-			$query->whereIn('at.gym_id', $gymIds);
 		}
 
-		return $query->get();
+		return $query;
 	}
 
 	public function getDetailDataById($id)
@@ -108,9 +109,9 @@ class M_Attandence extends Model
 			->first();
 	}
 
-	public function getAllDataApi()
+	public function getAllDataApi(?array $gymIds = null)
 	{
-		return DB::table('tbl_attandences as at')
+		$query = DB::table('tbl_attandences as at')
 			->select(
 				'at.id',
 				'at.membership_id',
@@ -129,6 +130,16 @@ class M_Attandence extends Model
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
 			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
 			->orderBy('at.at_check_in', 'desc');
+
+		if ($gymIds !== null) {
+			if (empty($gymIds)) {
+				$query->whereRaw('1 = 0');
+			} else {
+				$query->whereIn('at.gym_id', $gymIds);
+			}
+		}
+
+		return $query;
 	}
 
 	public function getDataByUserIdApi($userId)
@@ -136,7 +147,7 @@ class M_Attandence extends Model
 		return $this->getAllDataApi()->where('m.user_id', $userId);
 	}
 
-	public function getAttandence($search, $searchStartDate, $searchEndDate, $userId = null)
+	public function getAttandence($search, $searchStartDate, $searchEndDate, $userId = null, ?array $gymIds = null)
 	{
 		$query = DB::table('tbl_attandences')
 			->join('tbl_gyms', 'tbl_attandences.gym_id', '=', 'tbl_gyms.id')
@@ -149,6 +160,13 @@ class M_Attandence extends Model
 			$query->where('tbl_memberships.user_id', $userId);
 		}
 
+		if ($gymIds !== null) {
+			if (empty($gymIds)) {
+				return collect();
+			}
+			$query->whereIn('tbl_attandences.gym_id', $gymIds);
+		}
+
 		if ($search) {
 			$query->where(function ($q) use ($search) {
 				$q->where('tbl_gyms.g_name', 'like', '%' . $search . '%')
@@ -157,11 +175,11 @@ class M_Attandence extends Model
 		}
 
 		if ($searchStartDate) {
-			$query->whereDate('tbl_attandences.at_check_in', '>=', $searchStartDate);
+			$query->where('tbl_attandences.at_check_in', '>=', \Carbon\Carbon::parse($searchStartDate)->startOfDay());
 		}
 
 		if ($searchEndDate) {
-			$query->whereDate('tbl_attandences.at_check_in', '<=', $searchEndDate);
+			$query->where('tbl_attandences.at_check_in', '<=', \Carbon\Carbon::parse($searchEndDate)->endOfDay());
 		}
 
 		return $query->get();

@@ -14,6 +14,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_GymStaff
 {
+	protected $user;
+	protected $M_GymStaff;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -132,7 +135,7 @@ class C_GymStaff
 			return response()->json(['status' => false, 'errors' => $validator->errors()]);
 		}
 
-		// ✅ Check Data Exist By user_id and gym_id
+		// âœ… Check Data Exist By user_id and gym_id
 		$exists = M_GymStaff::where('user_id', $request->user_id)
 			->where('gym_id', $request->gym_id)
 			->exists();
@@ -168,7 +171,7 @@ class C_GymStaff
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed To Add Data',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -255,7 +258,7 @@ class C_GymStaff
 			]);
 		}
 
-		// ✅ Check Data Exist By user_id and gym_id (exclude current record)
+		// âœ… Check Data Exist By user_id and gym_id (exclude current record)
 		$exists = M_GymStaff::where('user_id', $request->user_id)
 			->where('gym_id', $request->gym_id)
 			->where('id', '!=', $id)
@@ -277,7 +280,7 @@ class C_GymStaff
 		try {
 			DB::beginTransaction();
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
 			$data->update([
@@ -288,7 +291,7 @@ class C_GymStaff
 				'updated_at' => Carbon::now(),
 			]);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -310,7 +313,7 @@ class C_GymStaff
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -362,7 +365,7 @@ class C_GymStaff
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to delete data!',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

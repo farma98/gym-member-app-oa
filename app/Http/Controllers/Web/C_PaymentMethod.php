@@ -13,6 +13,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_PaymentMethod
 {
+	protected $user;
+	protected $M_PaymentMethod;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -123,7 +126,7 @@ class C_PaymentMethod
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed To Add Data',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -194,7 +197,7 @@ class C_PaymentMethod
 		try {
 			DB::beginTransaction();
 
-			// 🔥 take data before updating
+			// ðŸ”¥ take data before updating
 			$before = $data->toArray();
 
 			$data->update([
@@ -206,7 +209,7 @@ class C_PaymentMethod
 				'updated_at' => Carbon::now(),
 			]);
 
-			// 🔥 retrieve data after update
+			// ðŸ”¥ retrieve data after update
 			$after = $data->fresh()->toArray();
 
 			saveLogActivity(
@@ -228,7 +231,7 @@ class C_PaymentMethod
 			return response()->json([
 				'status' => false,
 				'message' => "Failed to update data",
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}
@@ -280,7 +283,7 @@ class C_PaymentMethod
 			return response()->json([
 				'status' => false,
 				'message' => 'Failed to delete data!',
-				'error' => $e->getMessage()
+				'error' => safeExceptionMessage($e)
 			]);
 		}
 	}

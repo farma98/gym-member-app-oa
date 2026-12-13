@@ -42,6 +42,9 @@
 <script>
     let lastActivityTime = Date.now();
     const timeout = 15 * 60 * 1000; // 15 menit dalam ms
+    const autoLogoutUrl = '{{ route('auth.autoLogout') }}';
+    const pingSessionUrl = '{{ route('auth.pingSession') }}';
+    const loginUrl = '{{ route('login') }}';
 
     // Update lastActivityTime When User Interact
     ['click', 'mousemove', 'keypress', 'scroll'].forEach(evt => {
@@ -50,56 +53,47 @@
         });
     });
 
+    function triggerAutoLogout() {
+        fetch(autoLogoutUrl, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({})
+        }).finally(() => {
+            window.location.href = loginUrl;
+        });
+    }
+
     // Check Idle Every 1 Minute
     setInterval(() => {
         const now = Date.now();
         const inactive = now - lastActivityTime;
 
         if (inactive >= timeout) {
-            fetch('/auto-logout', {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({})
-            }).then(() => {
-                window.location.href = '/login';
-            });
+            triggerAutoLogout();
         }
     }, 60000);
 
-    // Update lastActivityTime When User Visible
+    // Check Idle When Tab Becomes Visible Again
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-            // if page is hidden
-            lastActivityTime = Date.now();
-        } else {
-            // if page is visible
-            const now = Date.now();
-            const inactive = now - lastActivityTime;
+        if (!document.hidden) {
+            const inactive = Date.now() - lastActivityTime;
             if (inactive >= timeout) {
-                // Jika lebih dari 15 menit, logout
-                fetch('/auto-logout', {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({})
-                }).then(() => {
-                    window.location.href = '/login';
-                });
+                triggerAutoLogout();
             }
         }
     });
 
-    // Ping Session Every 1 Minute
+    // Ping Session Every 1 Minute ONLY If User Was Actually Active Recently
     setInterval(() => {
-        fetch('/ping-session', {
-            method: 'GET',
-            credentials: 'same-origin'
-        });
+        if (Date.now() - lastActivityTime < 65000) {
+            fetch(pingSessionUrl, {
+                method: 'GET',
+                credentials: 'same-origin'
+            });
+        }
     }, 60000);
 </script>
 
