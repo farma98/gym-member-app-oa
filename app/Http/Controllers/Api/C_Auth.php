@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\M_Role;
 use App\Models\M_User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -9,8 +10,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
-
-use function Laravel\Prompts\select;
 
 class C_Auth
 {
@@ -34,37 +33,79 @@ class C_Auth
 		}
 
 		// 2). Find User
-
-		$user = M_User::with(['province', 'city']) // ✅ Eager loading relationships
+		$user = M_User::with(['province', 'city'])
 			->where('email', $request->email)
 			->first();
 
-		if (! $user) {
+		if (!$user) {
 			return response()->json([
 				'status' => 'invalid',
 				'errors' => ['Incorrect email or password!']
 			], 401);
 		}
 
-		if ($user->status == 0) {
+		if ((int) $user->status === 0) {
 			return response()->json([
 				'status' => false,
 				'errors' => ['Account not verified. Please verify OTP first.']
 			], 403);
 		}
 
-		// 3). Password Check
-		if (! Hash::check($request->password, $user->password)) {
+		// 3). Brute-force Lock Check
+		if ($user->is_locked) {
+			$lockDuration = 15 * 60;
+			$lockTime = $user->locked_at ? strtotime($user->locked_at) : 0;
+			$remainingSeconds = $lockDuration - (time() - $lockTime);
+
+			if ($remainingSeconds > 0) {
+				$remainingMinutes = ceil($remainingSeconds / 60);
+				return response()->json([
+					'status' => false,
+					'errors' => ["Your account is locked. Try again in {$remainingMinutes} minutes."]
+				], 423);
+			}
+
+			$user->update([
+				'is_locked'     => false,
+				'login_attempt' => 5,
+				'locked_at'     => null,
+			]);
+			$user->refresh();
+		}
+
+		// 4). Password Check
+		if (!Hash::check($request->password, $user->password)) {
+			$remainingAttempts = max(($user->login_attempt ?? 5) - 1, 0);
+			$updateData = ['login_attempt' => $remainingAttempts];
+
+			if ($remainingAttempts <= 0) {
+				$updateData['is_locked'] = true;
+				$updateData['locked_at'] = now();
+			}
+
+			$user->update($updateData);
+
 			return response()->json([
 				'status' => 'invalid',
-				'errors' => ['Incorrect email or password!']
+				'errors' => [
+					$remainingAttempts <= 0
+						? 'Incorrect email or password! Your account has been locked for 15 minutes.'
+						: 'Incorrect email or password!'
+				]
 			], 401);
 		}
 
-		// 4). Delete Old Token
-		$user->tokens()->delete();
+		// 5). Reset lock/attempts & update login status
+		$user->update([
+			'login_attempt' => 5,
+			'is_locked'     => false,
+			'locked_at'     => null,
+			'is_logged_in'  => true,
+			'last_login_at' => now(),
+		]);
 
-		// 5). Generate New Token
+		// 6). Delete Old Token & Generate New Token
+		$user->tokens()->delete();
 		$token = $user->createToken('flutter')->plainTextToken;
 
 		return response()->json([
@@ -72,7 +113,7 @@ class C_Auth
 			'message' => 'Login successfully!',
 			'data'    => [
 				'token' => $token,
-				'user'  => $user
+				'user'  => $user->fresh(['province', 'city'])
 			]
 		], 200);
 	}
@@ -99,39 +140,59 @@ class C_Auth
 			], 422);
 		}
 
-		// ✅ Generate OTP
-		$otpCode = rand(100000, 999999);
+		$customerRoleId = M_Role::where('r_level', 4)->value('id')
+			?? M_Role::where('r_name', 'Customer')->value('id')
+			?? 11;
 
-		$user = M_User::create([
-			'name'           => $request->name,
-			'email'          => $request->email,
-			'username'       => explode('@', $request->email)[0],
-			'password'       => Hash::make($request->password),
-			'role_id'        => 11,
-			'status'         => 0, // ❌ Non Active
-			'otp_code'       => $otpCode,
-			'otp_expired_at' => now()->addDay(), // OTP berlaku 24 jam
-			'login_attempt'  => 5,
-			'is_locked'      => false,
-			'is_logged_in'   => false,
-		]);
+		// Generate OTP
+		$otpCode = (string) random_int(100000, 999999);
 
-		// ✅ Kirim Email OTP
-		Mail::raw(
-			"Your OTP verification code is: {$otpCode}\nThis code will expire in 24 hours.",
-			function ($message) use ($user) {
-				$message->to($user->email)
-					->subject('Account Verification OTP GYM Member App');
-			}
-		);
+		try {
+			DB::beginTransaction();
 
-		return response()->json([
-			'status'  => true,
-			'message' => 'Registration successful. Please check your email for OTP verification.',
-			'data' => [
-				'email' => $user->email
-			]
-		], 201);
+			$user = M_User::create([
+				'name'           => $request->name,
+				'email'          => $request->email,
+				'username'       => explode('@', $request->email)[0],
+				'password'       => Hash::make($request->password),
+				'role_id'        => $customerRoleId,
+				'province_id'    => $request->province_id ?? null,
+				'city_id'        => $request->city_id ?? null,
+				'status'         => 0, // Non Active sampai verifikasi OTP
+				'otp_code'       => $otpCode,
+				'otp_expired_at' => now()->addDay(), // OTP berlaku 24 jam
+				'login_attempt'  => 5,
+				'is_locked'      => false,
+				'is_logged_in'   => false,
+			]);
+
+			// Kirim Email OTP
+			Mail::raw(
+				"Your OTP verification code is: {$otpCode}\nThis code will expire in 24 hours.",
+				function ($message) use ($user) {
+					$message->to($user->email)
+						->subject('Account Verification OTP GYM Member App');
+				}
+			);
+
+			DB::commit();
+
+			return response()->json([
+				'status'  => true,
+				'message' => 'Registration successful. Please check your email for OTP verification.',
+				'data'    => [
+					'email' => $user->email
+				]
+			], 201);
+		} catch (\Throwable $e) {
+			DB::rollBack();
+
+			return response()->json([
+				'status'  => false,
+				'message' => 'Registration failed.',
+				'error'   => app()->environment('local') ? $e->getMessage() : null,
+			], 500);
+		}
 	}
 
 	public function logout(Request $request)
@@ -140,7 +201,7 @@ class C_Auth
 
 		if ($user) {
 			// Delete Active Token
-			$request->user()->currentAccessToken()->delete();
+			$user->currentAccessToken()?->delete();
 
 			// Update Login Status
 			DB::table('tbl_users')
@@ -173,23 +234,25 @@ class C_Auth
 
 		$user = M_User::where('email', $request->email)->first();
 
-		if (! $user) {
+		if (!$user) {
 			return response()->json([
 				'status' => false,
 				'errors' => ['User not found']
 			], 404);
 		}
 
-		if ($user->status == 1) {
+		if ((int) $user->status === 1) {
 			return response()->json([
-				'status' => true,
+				'status'  => true,
 				'message' => 'Account already verified.'
 			]);
 		}
 
-		// ❌ OTP salah atau expired
+		// OTP kosong, salah, atau expired
 		if (
-			$user->otp_code !== $request->otp ||
+			empty($user->otp_code) ||
+			empty($user->otp_expired_at) ||
+			(string) $user->otp_code !== (string) $request->otp ||
 			Carbon::now()->greaterThan($user->otp_expired_at)
 		) {
 			return response()->json([
@@ -198,11 +261,12 @@ class C_Auth
 			], 400);
 		}
 
-		// ✅ Aktivasi akun
+		// Aktivasi akun
 		$user->update([
-			'status'         => 1, // ✅ Active
-			'otp_code'       => null,
-			'otp_expired_at' => null,
+			'status'              => 1,
+			'otp_code'            => null,
+			'otp_expired_at'      => null,
+			'account_verified_at' => now(),
 		]);
 
 		return response()->json([

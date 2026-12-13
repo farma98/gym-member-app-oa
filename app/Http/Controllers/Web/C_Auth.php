@@ -101,8 +101,16 @@ class C_Auth
 				]);
 			}
 
-			// Check if role exist (superadmin & owner)
-			if ($user->role_id != 1 && $user->role_id != 6) {
+			// Check if account is active
+			if ((int) $user->status !== 1) {
+				return response()->json([
+					'status' => 'invalid',
+					'errors' => ['Your account is inactive. Please contact administrator.']
+				]);
+			}
+
+			// Check if role allowed for admin panel (superadmin & owner / level <= 2)
+			if (!isAdminRole($user)) {
 				return response()->json([
 					'status' => 'invalid',
 					'errors' => ["Your Account is not allowed to login!"]
@@ -168,20 +176,24 @@ class C_Auth
 				]);
 			}
 
-			// 6). Auth attempt
-			if (Auth::attempt(['email' => $request->email, 'password' => $password])) {
+			// 6). Auth attempt (eksplisit guard web)
+			if (Auth::guard('web')->attempt(['email' => $request->email, 'password' => $password])) {
+				$now = now();
+
 				DB::table('tbl_users')->where('email', $user->email)->update([
-					'is_logged_in' => $user->email !== 'applicator@example.com',
+					'is_logged_in'  => true,
+					'last_login_at' => $now,
 					'login_attempt' => 5,
-					'is_locked' => false,
-					'locked_at' => null
+					'is_locked'     => false,
+					'locked_at'     => null,
 				]);
 
-				// Delete previous sessions
+				// Delete stale login attempts & previous sessions
+				DB::table('tbl_login_attempts')->where('email', $user->email)->delete();
 				DB::table('tbl_login_sessions')->where('email', $user->email)->delete();
 
+				$request->session()->regenerate();
 				$sessionToken = Str::uuid()->toString();
-				$now = now();
 
 				$user = DB::table('tbl_users')
 					->join('tbl_roles', 'tbl_users.role_id', '=', 'tbl_roles.id')
@@ -191,24 +203,24 @@ class C_Auth
 
 				if ($user) {
 					DB::table('tbl_login_sessions')->insert([
-						'email' => $user->email,
+						'email'         => $user->email,
 						'session_token' => $sessionToken,
-						'ip_address' => $request->ip(),
-						'user_agent' => $request->userAgent(),
+						'ip_address'    => $request->ip(),
+						'user_agent'    => $request->userAgent(),
 						'last_activity' => $now,
-						'expired_at' => $now->copy()->addMinutes(15)
+						'expired_at'    => $now->copy()->addMinutes(15),
+						'created_at'    => $now,
+						'updated_at'    => $now,
 					]);
 
-					// 🔵 Remember Me 30 Days
+					// Remember Me 30 Days
 					if ($request->remember) {
 						$rememberToken = Str::random(60);
 
-						// simpan ke database
 						DB::table('tbl_users')->where('email', $user->email)->update([
 							'remember_token' => $rememberToken
 						]);
 
-						// simpan ke cookie selama 30 hari
 						cookie()->queue(
 							'remember_me_token',   // key
 							$rememberToken,        // value
@@ -221,7 +233,7 @@ class C_Auth
 					Session::put('last_activity_time', time());
 
 					return response()->json([
-						'status' => true,
+						'status'  => true,
 						'message' => 'Login Successfully!'
 					]);
 				}
@@ -234,21 +246,25 @@ class C_Auth
 		} catch (\Exception $e) {
 			return response()->json([
 				'status' => false,
-				'errors' => ['Login error: ' . $e->getMessage()]
+				'errors' => [app()->environment('local') ? 'Login error: ' . $e->getMessage() : 'Login error. Please try again.']
 			]);
 		}
 	}
+
 	public function logout(Request $request)
 	{
 		// Get user dan session token dari session
-		$user = Session::get('user');
+		$user = Session::get('user') ?? Auth::user();
 		$sessionToken = Session::get('session_token');
 
 		if ($user) {
-			// Update is_logged_in di tabel tbl_users
+			// Update is_logged_in & hapus remember_token di tabel tbl_users
 			DB::table('tbl_users')
 				->where('email', $user->email)
-				->update(['is_logged_in' => false]);
+				->update([
+					'is_logged_in'   => false,
+					'remember_token' => null,
+				]);
 		}
 
 		// Delete session dari tbl_login_sessions
@@ -256,9 +272,17 @@ class C_Auth
 			DB::table('tbl_login_sessions')
 				->where('session_token', $sessionToken)
 				->delete();
+		} elseif ($user) {
+			DB::table('tbl_login_sessions')
+				->where('email', $user->email)
+				->delete();
 		}
-		// Logoout from Auth facade
-		Auth::logout();
+
+		// Hapus cookie remember me
+		cookie()->queue(cookie()->forget('remember_me_token'));
+
+		// Logout from Auth web guard
+		Auth::guard('web')->logout();
 
 		// Destroy all session data
 		Session::flush();
@@ -268,8 +292,8 @@ class C_Auth
 		$request->session()->regenerateToken();
 
 		return response()->json([
-			'status' => true,
-			'message' => 'Logout successful!',
+			'status'   => true,
+			'message'  => 'Logout successful!',
 			'redirect' => url('login'),
 		]);
 	}

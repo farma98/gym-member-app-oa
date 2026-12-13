@@ -20,10 +20,6 @@ class CheckLogin
 			return redirect('/dashboard')->with('error', 'Anda sudah login!');
 		}
 
-		if ($request->is('/') && Session::has('user')) {
-			return redirect('/dashboard')->with('error', 'Anda sudah login!');
-		}
-
 		return $next($request);
 	}
 }

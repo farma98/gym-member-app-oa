@@ -2,6 +2,10 @@
 
 use App\Models\M_AuditLog;
 use App\Models\M_GymPhoto;
+use App\Models\M_Membership;
+use App\Models\M_MembershipPayment;
+use App\Models\M_Notification;
+use App\Models\M_ProfitTransaction;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +51,23 @@ if (!function_exists('checkAccess')) {
 	}
 }
 
+if (!function_exists('isAdminRole')) {
+	function isAdminRole($user = null)
+	{
+		$user = $user ?? Auth::user();
+		if (!$user) {
+			return false;
+		}
+
+		if ((int) ($user->id ?? 0) === 1 || in_array((int) ($user->role_id ?? 0), [1, 6], true)) {
+			return true;
+		}
+
+		$roleLevel = DB::table('tbl_roles')->where('id', $user->role_id)->value('r_level');
+		return $roleLevel !== null && (int) $roleLevel <= 2;
+	}
+}
+
 if (!function_exists('isAllowedAccess')) {
 	function isAllowedAccess($accessLink = null, $accessData = null)
 	{
@@ -55,26 +76,30 @@ if (!function_exists('isAllowedAccess')) {
 			return false;
 		}
 
-		$roleId = Auth::user()->role_id ?? null;
+		$roleId = Auth::user()->role_id ?? session('user')->role_id ?? null;
+
+		if (is_null($roleId)) {
+			return false;
+		}
 
 		// Superadmin (role_id = 1) langsung lolos
-		if ($roleId == 1) {
+		if ((int) $roleId === 1) {
 			return true;
 		}
 
+		// Whitelist nama kolom permission untuk mencegah SQL injection
+		$allowedColumns = ['a_menu', 'a_read', 'a_create', 'a_update', 'a_delete', 'a_approve'];
+		if (!in_array($accessData, $allowedColumns, true)) {
+			return false;
+		}
+
 		// Cek apakah akses tersedia
-		$exists = DB::table('tbl_accesses')
+		return DB::table('tbl_accesses')
 			->leftJoin('tbl_menus', 'tbl_accesses.menu_id', '=', 'tbl_menus.id')
 			->where('tbl_menus.a_link', $accessLink)
 			->where('tbl_accesses.role_id', $roleId)
 			->where('tbl_accesses.' . $accessData, '1')
-			->exists(); // lebih efisien daripada count()
-
-		if ($exists) {
-			return true;
-		} else {
-			return false;
-		}
+			->exists();
 	}
 }
 
@@ -167,5 +192,96 @@ if (!function_exists('deleteMultiplePhotos')) {
 				Storage::disk('public')->delete($path);
 			}
 		}
+	}
+}
+
+if (!function_exists('recordProfitTransactionsForPayment')) {
+	function recordProfitTransactionsForPayment(M_MembershipPayment $payment, M_Membership $membership, int $actorUserId): int
+	{
+		// Idempotent: jangan gandakan transaksi jika sudah pernah dibuat untuk payment ini
+		if (M_ProfitTransaction::where('membership_payment_id', $payment->id)->exists()) {
+			return 0;
+		}
+
+		$rules = DB::table('tbl_plan_gyms as pg')
+			->join('tbl_profit_gyms as ps', 'pg.id', '=', 'ps.plan_gym_id')
+			->where('pg.plan_id', $membership->plan_id)
+			->where('pg.pg_is_active', 1)
+			->where('ps.ps_is_active', 1)
+			->select(
+				'pg.gym_id',
+				'ps.id as profit_gym_id',
+				'ps.ps_app_percentage',
+				'ps.ps_app_flat_fee',
+				'ps.ps_gym_percentage',
+				'ps.ps_gym_flat_fee'
+			)
+			->get();
+
+		if ($rules->isEmpty()) {
+			return 0;
+		}
+
+		$count = $rules->count();
+		$paymentTotal = (int) $payment->mp_amount;
+		$baseShare = (int) floor($paymentTotal / $count);
+		$remainder = $paymentTotal - ($baseShare * $count);
+		$created = 0;
+
+		foreach ($rules as $index => $rule) {
+			$allocated = $baseShare + ($index === 0 ? $remainder : 0);
+			$appPct = (int) ($rule->ps_app_percentage ?? 0);
+			$appFlat = (int) ($rule->ps_app_flat_fee ?? 0);
+			$gymPct = (int) ($rule->ps_gym_percentage ?? 0);
+			$gymFlat = (int) ($rule->ps_gym_flat_fee ?? 0);
+
+			if ($appPct === 0 && $appFlat === 0 && $gymPct === 0 && $gymFlat === 0) {
+				$appAmount = 0;
+				$gymAmount = $allocated;
+				$totalAmount = $allocated;
+			} else {
+				$appAmount = (int) round(($allocated * $appPct) / 100) + $appFlat;
+				$gymAmount = (int) round(($allocated * $gymPct) / 100) + $gymFlat;
+				$totalAmount = $appAmount + $gymAmount;
+			}
+
+			M_ProfitTransaction::create([
+				'gym_id'                => $rule->gym_id,
+				'membership_payment_id' => $payment->id,
+				'profit_gym_id'         => $rule->profit_gym_id,
+				'pt_app_amount'         => $appAmount,
+				'pt_gym_amount'         => $gymAmount,
+				'pt_total_amount'       => $totalAmount,
+				'pt_status'             => 'pending',
+				'pt_transaction_date'   => Carbon::now(),
+				'pt_remarks'            => "Auto-generated from payment #{$payment->id} ({$membership->m_name})",
+				'created_by'            => $actorUserId,
+				'updated_by'            => null,
+			]);
+
+			$created++;
+		}
+
+		return $created;
+	}
+}
+
+if (!function_exists('sendUserNotification')) {
+	function sendUserNotification(int $userId, string $title, string $message, string $type = 'system', ?int $actorUserId = null): ?M_Notification
+	{
+		$allowedTypes = ['system', 'payment', 'membership', 'attendance'];
+		if (!in_array($type, $allowedTypes, true)) {
+			$type = 'system';
+		}
+
+		return M_Notification::create([
+			'user_id'    => $userId,
+			'nt_title'   => $title,
+			'nt_message' => $message,
+			'nt_is_read' => false,
+			'nt_type'    => $type,
+			'created_by' => $actorUserId ?? $userId,
+			'updated_by' => null,
+		]);
 	}
 }

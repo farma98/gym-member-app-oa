@@ -21,7 +21,7 @@ class ShareUser
 
 		View::share('user', $user);
 
-		$request->merge(['user' => $user]);
+		$request->attributes->set('user', $user);
 
 		return $next($request);
 	}

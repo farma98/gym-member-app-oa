@@ -18,18 +18,31 @@ class AutoLogoutIfIdle
 
 			if ($inactive >= $timeout) {
 				$user = Session::get('user');
+				$token = Session::get('session_token');
 
 				if ($user) {
-					// Update status login user di database
 					DB::table('tbl_users')
 						->where('email', $user->email)
 						->update(['is_logged_in' => false]);
 				}
 
+				if ($token) {
+					DB::table('tbl_login_sessions')
+						->where('session_token', $token)
+						->delete();
+				}
+
 				Session::flush();
 				Auth::logout();
 
-				return redirect('/login');
+				if ($request->ajax() || $request->expectsJson()) {
+					return response()->json([
+						'status'  => false,
+						'message' => 'Session expired due to inactivity.',
+					], 401);
+				}
+
+				return redirect('/login')->with('error', 'Sesi Anda telah berakhir karena tidak ada aktivitas.');
 			}
 		}
 

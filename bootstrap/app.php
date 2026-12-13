@@ -16,8 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
 		health: '/up',
 	)
 	->withMiddleware(function (Middleware $middleware) {
-		$middleware->append(ShareUser::class);
-		$middleware->append(RememberMe::class);
+		$middleware->web(append: [
+			RememberMe::class,
+			ShareUser::class,
+		]);
 
 		$middleware->alias([
 			'force.json' => \App\Http\Middleware\ForceJsonResponse::class,
@@ -29,10 +31,14 @@ return Application::configure(basePath: dirname(__DIR__))
 		]);
 	})
 	->withExceptions(function (Exceptions $exceptions) {
-		// 🔥 Override default behavior
 		$exceptions->render(function (AuthenticationException $e, $request) {
-			return response()->json([
-				'message' => 'Unauthenticated.'
-			], 401);
+			if ($request->is('api/*') || $request->expectsJson()) {
+				return response()->json([
+					'status'  => false,
+					'message' => 'Unauthenticated.',
+				], 401);
+			}
+
+			return redirect()->guest(url('/login'));
 		});
 	})->create();
