@@ -1169,4 +1169,151 @@ class SystemSecurityAndFlowTest extends TestCase
 			->assertSee('REF-BETA-001')
 			->assertSee('Beta Iron Studio');
 	}
+
+	public function test_mobile_api_sync_payment_methods_staff_qr_checkin_and_profile(): void
+	{
+		Storage::fake('public');
+
+		$admin = M_User::where('email', 'applicator@example.com')->firstOrFail();
+		$staffRoleId = M_Role::where('r_level', 3)->value('id') ?? M_Role::create(['r_name' => 'Staff', 'r_level' => 3, 'created_by' => $admin->id])->id;
+		$ownerRoleId = M_Role::where('r_level', 2)->value('id');
+		$customerRoleId = M_Role::where('r_level', 4)->value('id');
+		$provinceId = DB::table('tbl_provincies')->value('id');
+		$cityId = DB::table('tbl_cities')->value('id');
+
+		$owner = M_User::create([
+			'role_id'  => $ownerRoleId,
+			'name'     => 'Owner Mobile',
+			'username' => 'ownermobile',
+			'email'    => 'ownermobile@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$staff = M_User::create([
+			'role_id'  => $staffRoleId,
+			'name'     => 'Staff Mobile',
+			'username' => 'staffmobile',
+			'email'    => 'staffmobile@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$customer = M_User::create([
+			'role_id'  => $customerRoleId,
+			'name'     => 'Member Mobile',
+			'username' => 'membermobile',
+			'email'    => 'membermobile@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$gym = M_Gym::create([
+			'province_id' => $provinceId,
+			'city_id'     => $cityId,
+			'g_name'      => 'Mobile Sync Gym',
+			'g_is_active' => true,
+			'g_is_open'   => true,
+			'created_by'  => $admin->id,
+		]);
+
+		DB::table('tbl_gym_staffs')->insert([
+			'gym_id'       => $gym->id,
+			'user_id'      => $staff->id,
+			'gs_is_active' => 1,
+			'created_by'   => $admin->id,
+			'created_at'   => now(),
+		]);
+
+		$plan = M_Plan::create([
+			'pl_name'           => 'Monthly Mobile',
+			'pl_type'           => 'duration',
+			'pl_duration_month' => 1,
+			'pl_price'          => 150000,
+			'pl_is_active'      => true,
+			'created_by'        => $admin->id,
+		]);
+
+		$planGym = M_PlanGym::create([
+			'plan_id'      => $plan->id,
+			'gym_id'       => $gym->id,
+			'pg_is_active' => true,
+			'created_by'   => $admin->id,
+		]);
+
+		M_ProfitGym::create([
+			'plan_gym_id'       => $planGym->id,
+			'ps_app_percentage' => 20,
+			'ps_app_flat_fee'   => 0,
+			'ps_gym_percentage' => 80,
+			'ps_gym_flat_fee'   => 0,
+			'ps_is_active'      => true,
+			'ps_daily_limit'    => 2,
+			'ps_weekly_limit'   => 7,
+			'ps_credit_limit'   => 0,
+			'created_by'        => $admin->id,
+		]);
+
+		$pm = M_PaymentMethod::create([
+			'pm_name'        => 'QRIS Mobile',
+			'pm_type'        => 'manual',
+			'pm_description' => 'Scan QRIS',
+			'pm_is_active'   => true,
+			'created_by'     => $admin->id,
+		]);
+
+		// 1. Customer cek profile (dengan role), payment methods, dan buat membership
+		Sanctum::actingAs($customer);
+		$this->getJson('/api/profile')
+			->assertOk()
+			->assertJsonPath('email', 'membermobile@example.com')
+			->assertJsonPath('role.r_level', 4);
+
+		$this->getJson('/api/payment_method')
+			->assertOk()
+			->assertJsonPath('status', true)
+			->assertJsonFragment(['name' => 'QRIS Mobile']);
+
+		$storeRes = $this->postJson('/api/membership/store', [
+			'plan_id'           => $plan->id,
+			'payment_method_id' => $pm->id,
+		])->assertCreated();
+
+		$membershipId = $storeRes->json('data.membership_id');
+		$payment = M_MembershipPayment::where('membership_id', $membershipId)->firstOrFail();
+
+		// 2. Owner (bukan user id 1) bisa akses detail membership & konfirmasi payment
+		Sanctum::actingAs($owner);
+		$this->getJson('/api/membership/show/' . Crypt::encrypt($membershipId))
+			->assertOk()
+			->assertJsonPath('status', true);
+
+		$this->putJson('/api/membership_payment/confirm/' . Crypt::encrypt($payment->id), [
+			'mp_status' => 'completed',
+		])->assertOk();
+
+		$membership = M_Membership::findOrFail($membershipId);
+
+		// 3. Staff cabang (r_level=3) bisa verify QR + check-in & check-out member
+		Sanctum::actingAs($staff);
+		$this->getJson('/api/membership_payment/verify/' . $membership->m_token)
+			->assertOk()
+			->assertJsonPath('status', true)
+			->assertJsonPath('data.user_name', 'Member Mobile')
+			->assertJsonPath('data.gyms.0.id', $gym->id);
+
+		$attRes = $this->postJson('/api/attandence/store', [
+			'membership_id' => $membership->id,
+			'gym_id'        => $gym->id,
+			'at_check_in'   => now()->format('H:i'),
+		])->assertCreated()->assertJsonPath('status', true);
+
+		// Filter tanggal tunggal (start_date saja) berfungsi
+		$this->getJson('/api/attandence/getAttandence?start_date=' . now()->toDateString())
+			->assertOk()
+			->assertJsonPath('data.0.is_checked_out', false);
+
+		$attEncId = $attRes->json('data.attendance_id');
+		$this->postJson('/api/attandence/checkout/' . $attEncId)->assertOk();
+	}
 }

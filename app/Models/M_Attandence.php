@@ -156,9 +156,12 @@ class M_Attandence extends Model
 			});
 		}
 
-		if ($searchStartDate && $searchEndDate) {
-			$query->whereDate('tbl_attandences.at_check_in', '>=', $searchStartDate)
-				->whereDate('tbl_attandences.at_check_in', '<=', $searchEndDate);
+		if ($searchStartDate) {
+			$query->whereDate('tbl_attandences.at_check_in', '>=', $searchStartDate);
+		}
+
+		if ($searchEndDate) {
+			$query->whereDate('tbl_attandences.at_check_in', '<=', $searchEndDate);
 		}
 
 		return $query->get();

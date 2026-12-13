@@ -29,8 +29,8 @@ class C_Attandence
 		$perPage = $request->get('per_page', 10);
 		$page    = $request->get('page', 1);
 
-		// Query base
-		if (isAdminRole($this->currentUser())) {
+		// Query base (Admin/Owner/Staff melihat semua, Customer melihat miliknya sendiri)
+		if (canAccessWebPanel($this->currentUser())) {
 			$query = $this->M_Attandence->getAllDataApi();
 		} else {
 			$query = $this->M_Attandence->getDataByUserIdApi($this->currentUser()->id);
@@ -43,6 +43,7 @@ class C_Attandence
 		$data = $attandences->map(function ($row) {
 			return [
 				'id' => encrypt($row->id),
+				'gym_name' => $row->g_name ?? null,
 
 				'member' => [
 					'id'   => encrypt($row->user_id),
@@ -92,7 +93,7 @@ class C_Attandence
 		$validator = $this->validationData($request);
 
 		if ($validator->fails()) {
-			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+			return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
 		}
 
 		// ✅ Get Data
@@ -105,8 +106,8 @@ class C_Attandence
 			], 404);
 		}
 
-		// Authorization: Admin bebas, Customer hanya membership miliknya sendiri
-		if (!isAdminRole($this->currentUser()) && (int) $data->user_id !== (int) $this->currentUser()->id) {
+		// Authorization: Admin/Owner/Staff bebas, Customer hanya membership miliknya sendiri
+		if (!canAccessWebPanel($this->currentUser()) && (int) $data->user_id !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -257,9 +258,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		// Authorization: Admin/Owner/Staff bebas, Customer hanya data miliknya sendiri
 		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
-		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
+		if (!canAccessWebPanel($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -303,9 +304,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		// Authorization: Admin/Owner/Staff bebas, Customer hanya data miliknya sendiri
 		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
-		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
+		if (!canAccessWebPanel($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -347,9 +348,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		// Authorization: Admin/Owner/Staff bebas, Customer hanya data miliknya sendiri
 		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
-		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
+		if (!canAccessWebPanel($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -360,7 +361,7 @@ class C_Attandence
 		$validator = $this->validationData($request);
 
 		if ($validator->fails()) {
-			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+			return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
 		}
 
 		try {
@@ -418,9 +419,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		// Authorization: Admin/Owner/Staff bebas, Customer hanya data miliknya sendiri
 		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
-		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
+		if (!canAccessWebPanel($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -487,9 +488,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		// Authorization: Admin/Owner/Staff bebas, Customer hanya data miliknya sendiri
 		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
-		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
+		if (!canAccessWebPanel($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -538,7 +539,7 @@ class C_Attandence
 		$searchStartDate = $request->query('start_date');
 		$searchEndDate = $request->query('end_date');
 
-		$userId = isAdminRole($this->currentUser()) ? null : $this->currentUser()->id;
+		$userId = canAccessWebPanel($this->currentUser()) ? null : $this->currentUser()->id;
 		$data = $this->M_Attandence->getAttandence($search, $searchStartDate, $searchEndDate, $userId);
 
 		if (!$data) {
@@ -551,12 +552,14 @@ class C_Attandence
 		// Format data sesuai kebutuhan Flutter
 		$formattedData = $data->map(function ($attandence) {
 			return [
-				'id'           => $attandence->id,
-				'name'         => $attandence->name,
-				'gym'          => $attandence->g_name,
-				'at_check_in'  => Carbon::parse($attandence->at_check_in)->format('d-m-Y H:i'),
-				'at_check_out' => $attandence->at_check_out === null ? 'Check Out Not Yet!' : Carbon::parse($attandence->at_check_out)->format('d-m-Y H:i'),
-				'image_url'    => $attandence->photo
+				'id'             => $attandence->id,
+				'encrypted_id'   => encrypt($attandence->id),
+				'name'           => $attandence->name,
+				'gym'            => $attandence->g_name,
+				'at_check_in'    => Carbon::parse($attandence->at_check_in)->format('d-m-Y H:i'),
+				'at_check_out'   => $attandence->at_check_out === null ? 'Check Out Not Yet!' : Carbon::parse($attandence->at_check_out)->format('d-m-Y H:i'),
+				'is_checked_out' => $attandence->at_check_out !== null,
+				'image_url'      => $attandence->photo
 			];
 		});
 
