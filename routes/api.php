@@ -33,11 +33,14 @@ Route::middleware(['force.json'])->group(
 				Route::get('/selectAll', [C_Membership::class, 'selectAll'])->name('api.membership.selectAll');
 			});
 
+			Route::get('/payment_method', [C_MembershipPayment::class, 'paymentMethods'])->name('api.payment_method');
+
 			Route::prefix('membership_payment')->group(function () {
 				Route::get('/', [C_MembershipPayment::class, 'index'])->name('api.membership_payment');
 				Route::post('/store', [C_MembershipPayment::class, 'store'])->name('api.membership_payment.store');
 				Route::get('/edit/{id}', [C_MembershipPayment::class, 'edit'])->name('api.membership_payment.edit');
 				Route::put('/update/{id}', [C_MembershipPayment::class, 'update'])->name('api.membership_payment.update');
+				Route::post('/update/{id}', [C_MembershipPayment::class, 'update'])->name('api.membership_payment.update.post');
 				Route::delete('/destroy/{id}', [C_MembershipPayment::class, 'destroy'])->name('api.membership_payment.destroy');
 				Route::get('/show/{id}', [C_MembershipPayment::class, 'show'])->name('api.membership_payment.show');
 				Route::get('/status/{id}', [C_MembershipPayment::class, 'status'])->name('api.membership_payment.status');

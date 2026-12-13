@@ -133,6 +133,7 @@ class M_MembershipPayment extends Model
 				'm.user_id',
 				'm.m_type',
 				'm.m_qrcode_path',
+				'm.m_qrcode_base64',
 				'u.name',
 				'pm.pm_name'
 			)

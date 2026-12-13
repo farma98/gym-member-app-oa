@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\M_Membership;
 use App\Models\M_MembershipPayment;
+use App\Models\M_PaymentMethod;
 use Carbon\Carbon;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
@@ -47,6 +48,8 @@ class C_MembershipPayment
 		$data = $payments->map(function ($row) {
 			return [
 				'id' => encrypt($row->id),
+				'membership_id' => $row->membership_id,
+				'member_name' => $row->name ?? null,
 
 				'membership_name' => $row->mp_name . ' (' . strtoupper($row->m_type) . ')',
 
@@ -54,6 +57,7 @@ class C_MembershipPayment
 					Storage::disk('public')->exists($row->m_qrcode_path)
 					? asset('storage/' . $row->m_qrcode_path)
 					: null,
+				'qrcode_base64' => $row->m_qrcode_base64 ?? null,
 
 				'payment_method' => [
 					'name' => $row->pm_name,
@@ -167,6 +171,7 @@ class C_MembershipPayment
 					Storage::disk('public')->exists($data->m_qrcode_path)
 					? asset('storage/' . $data->m_qrcode_path)
 					: null,
+				'qrcode_base64' => $data->m_qrcode_base64 ?? null,
 
 				'created_at' => Carbon::parse($data->created_at)->translatedFormat('d F Y H:i'),
 			]
@@ -274,7 +279,7 @@ class C_MembershipPayment
 		$validator = $this->validationData($request);
 
 		if ($validator->fails()) {
-			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+			return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
 		}
 
 		try {
@@ -544,10 +549,31 @@ class C_MembershipPayment
 		}
 	}
 
+	public function paymentMethods()
+	{
+		$methods = M_PaymentMethod::where('pm_is_active', 1)
+			->orderBy('pm_name')
+			->get()
+			->map(function ($pm) {
+				return [
+					'id'          => $pm->id,
+					'name'        => $pm->pm_name,
+					'type'        => $pm->pm_type,
+					'description' => $pm->pm_description,
+				];
+			});
+
+		return response()->json([
+			'status'  => true,
+			'message' => 'Payment methods retrieved successfully.',
+			'data'    => $methods,
+		], 200);
+	}
+
 	public function verify($token)
 	{
 		// ✅ Found Membership By Token
-		$membership = M_Membership::where('m_token', $token)->first();
+		$membership = M_Membership::with('user')->where('m_token', $token)->first();
 
 		if (!$membership) {
 			return response()->json([
@@ -576,18 +602,36 @@ class C_MembershipPayment
 			], 403);
 		}
 
+		// Daftar gym yang eligible untuk paket membership ini (di-scope jika staff cabang)
+		$gymsQuery = DB::table('tbl_plan_gyms as pg')
+			->join('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
+			->where('pg.plan_id', $membership->plan_id)
+			->where('pg.pg_is_active', 1)
+			->where('g.g_is_active', 1)
+			->select('g.id', 'g.g_name as name');
+
+		$scopedGymIds = getUserScopedGymIds($this->currentUser());
+		if (canAccessWebPanel($this->currentUser()) && $scopedGymIds !== null) {
+			$gymsQuery->whereIn('g.id', empty($scopedGymIds) ? [-1] : $scopedGymIds);
+		}
+
+		$gyms = $gymsQuery->orderBy('g.g_name')->get();
+
 		// ✅ Success
 		return response()->json([
 			'status'  => true,
 			'message' => 'QR Code valid.',
 			'data' => [
-				'membership_id' => $membership->id,
-				'user_id'       => $membership->user_id,
-				'member_name'   => $membership->m_name,
-				'type'          => $membership->m_type,
-				'valid_until'   => $membership->m_end_date,
+				'membership_id'      => $membership->id,
+				'user_id'            => $membership->user_id,
+				'user_name'          => $membership->user->name ?? null,
+				'member_name'        => $membership->m_name,
+				'plan_name'          => $membership->m_name,
+				'type'               => $membership->m_type,
+				'valid_until'        => $membership->m_end_date,
 				'remaining_credit'   => $membership->m_remaining_credit,
 				'remaining_duration' => $membership->m_remaining_duration,
+				'gyms'               => $gyms,
 			]
 		], 200);
 	}

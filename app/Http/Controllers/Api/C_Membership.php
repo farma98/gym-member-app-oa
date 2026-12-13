@@ -11,6 +11,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class C_Membership
@@ -47,8 +48,13 @@ class C_Membership
 		$data = $memberships->map(function ($row) {
 			return [
 				'id' => encrypt($row->id),
+				'raw_id' => $row->id,
+				'payment_id' => $row->payment_id ? encrypt($row->payment_id) : null,
+				'member_name' => $row->name ?? null,
 
 				'name' => $row->m_name . ' (' . $row->m_type . ')',
+				'plan_name' => $row->m_name,
+				'type' => $row->m_type,
 
 				'start_date' => $row->m_start_date
 					? Carbon::parse($row->m_start_date)->translatedFormat('d F Y')
@@ -65,6 +71,13 @@ class C_Membership
 				'remaining_duration' => $row->m_remaining_duration > 0
 					? $row->m_remaining_duration
 					: 0,
+
+				'qrcode_url' => $row->m_qrcode_path &&
+					Storage::disk('public')->exists($row->m_qrcode_path)
+					? asset('storage/' . $row->m_qrcode_path)
+					: null,
+				'qrcode_base64' => $row->m_qrcode_base64 ?? null,
+				'token' => $row->m_token ?? null,
 
 				'status' => [
 					'key'   => $row->m_status,
@@ -220,10 +233,8 @@ class C_Membership
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->currentUser()->id !== 1 && $data->user_id !== $this->currentUser()->id) {
+		// ✅ Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		if (!isAdminRole($this->currentUser()) && (int) $data->user_id !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -290,10 +301,8 @@ class C_Membership
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->currentUser()->id !== 1 && $data->user_id !== $this->currentUser()->id) {
+		// ✅ Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		if (!isAdminRole($this->currentUser()) && (int) $data->user_id !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
