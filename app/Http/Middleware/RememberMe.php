@@ -31,7 +31,7 @@ class RememberMe
 					->where('tbl_users.is_locked', false)
 					->first();
 
-				if ($user && isAdminRole($user)) {
+				if ($user && canAccessWebPanel($user)) {
 					$sessionToken = Str::uuid()->toString();
 					$now = now();
 

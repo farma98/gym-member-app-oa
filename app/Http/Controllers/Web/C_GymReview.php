@@ -14,6 +14,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_GymReview
 {
+	protected $user;
+	protected $M_GymReview;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -45,7 +48,8 @@ class C_GymReview
 			$start = $pagination['start'];
 			$length = $pagination['length'];
 			$page = $pagination['page'];
-			$data = $this->M_GymReview->getAllData();
+			$scopedGymIds = getUserScopedGymIds($request->user());
+			$data = $this->M_GymReview->getAllData($scopedGymIds);
 
 			return DataTables::of($data)
 				->addIndexColumn()
@@ -214,6 +218,13 @@ class C_GymReview
 			]);
 		}
 
+		if (!isGymAllowedForUser((int) $data->gym_id, $this->user)) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.'
+			], 403);
+		}
+
 		return response()->json([
 			'status' => true,
 			'message' => 'Data retrieved successfully.',
@@ -247,6 +258,13 @@ class C_GymReview
 			]);
 		}
 
+		if (!isGymAllowedForUser((int) $data->gym_id, $this->user)) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.'
+			], 403);
+		}
+
 		return response()->json([
 			'status' => true,
 			'message' => 'Data retrieved successfully.',
@@ -269,6 +287,13 @@ class C_GymReview
 				'status' => false,
 				'message' => 'Forbidden, Data not found!',
 			]);
+		}
+
+		if (!isGymAllowedForUser((int) $data->gym_id, $request->user())) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.',
+			], 403);
 		}
 
 		$validator = $this->validationData($request);
@@ -354,6 +379,13 @@ class C_GymReview
 				'status' => false,
 				'message' => 'Forbidden, Data not found!',
 			]);
+		}
+
+		if (!isGymAllowedForUser((int) $data->gym_id, $request->user())) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.',
+			], 403);
 		}
 
 		try {

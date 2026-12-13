@@ -13,6 +13,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_ProfitTransaction
 {
+	protected $user;
+	protected $M_ProfitTransaction;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -27,9 +30,10 @@ class C_ProfitTransaction
 		checkAccess('md_profit_transaction', 'a_read');
 
 		$user = $this->user;
+		$scopedGymIds = getUserScopedGymIds($request->user());
 
 		$data['title'] = 'Profit Transaction Data';
-		$data['summary'] = $this->M_ProfitTransaction->getSummaryStats();
+		$data['summary'] = $this->M_ProfitTransaction->getSummaryStats($scopedGymIds);
 		$data['breadcrumb'] = [
 			['name' => 'Dashboard', 'link' => route('dashboard')],
 			['name' => 'Package', 'link' => ''],
@@ -43,7 +47,7 @@ class C_ProfitTransaction
 				return $pagination;
 			}
 
-			$rows = $this->M_ProfitTransaction->getAllData($request->get('status'));
+			$rows = $this->M_ProfitTransaction->getAllData($request->get('status'), $scopedGymIds);
 
 			return DataTables::of($rows)
 				->addIndexColumn()
@@ -128,6 +132,13 @@ class C_ProfitTransaction
 			], 404);
 		}
 
+		if (!isGymAllowedForUser((int) $data->gym_id, $this->user)) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.',
+			], 403);
+		}
+
 		return response()->json([
 			'status'  => true,
 			'message' => 'Data retrieved successfully.',
@@ -151,13 +162,20 @@ class C_ProfitTransaction
 			], 400);
 		}
 
-		$data = M_ProfitTransaction::select('id', 'pt_status', 'pt_remarks')->find($id);
+		$data = M_ProfitTransaction::select('id', 'gym_id', 'pt_status', 'pt_remarks')->find($id);
 
 		if (!$data) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Data not found.',
 			], 404);
+		}
+
+		if (!isGymAllowedForUser((int) $data->gym_id, $this->user)) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.',
+			], 403);
 		}
 
 		return response()->json([
@@ -182,6 +200,13 @@ class C_ProfitTransaction
 				'status'  => false,
 				'message' => 'Forbidden, Data not found!',
 			], 404);
+		}
+
+		if (!isGymAllowedForUser((int) $data->gym_id, $request->user())) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.',
+			], 403);
 		}
 
 		$validator = Validator::make($request->all(), [
@@ -259,6 +284,13 @@ class C_ProfitTransaction
 				'status'  => false,
 				'message' => 'Forbidden, Data not found!',
 			], 404);
+		}
+
+		if (!isGymAllowedForUser((int) $data->gym_id, $request->user())) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.',
+			], 403);
 		}
 
 		try {

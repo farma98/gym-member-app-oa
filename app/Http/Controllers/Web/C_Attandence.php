@@ -14,6 +14,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_Attandence
 {
+	protected $user;
+	protected $M_Attandence;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -45,7 +48,8 @@ class C_Attandence
 			$start = $pagination['start'];
 			$length = $pagination['length'];
 			$page = $pagination['page'];
-			$data = $this->M_Attandence->getAllData();
+			$scopedGymIds = getUserScopedGymIds($request->user());
+			$data = $this->M_Attandence->getAllData($scopedGymIds);
 
 			return DataTables::of($data)
 				->addIndexColumn()
@@ -125,6 +129,13 @@ class C_Attandence
 
 		if ($validator->fails()) {
 			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
+		if (!isGymAllowedForUser((int) $request->gym_id, $request->user())) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Anda tidak memiliki akses untuk melakukan check-in pada cabang gym ini.'
+			], 403);
 		}
 
 		$membership = M_Membership::find($request->membership_id);
@@ -283,6 +294,13 @@ class C_Attandence
 			]);
 		}
 
+		if (!isGymAllowedForUser((int) $data->gym_id, $this->user)) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.'
+			], 403);
+		}
+
 		return response()->json([
 			'status' => true,
 			'message' => 'Data retrieved successfully.',
@@ -315,6 +333,13 @@ class C_Attandence
 			]);
 		}
 
+		if (!isGymAllowedForUser((int) $data->gym_id, $this->user)) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.'
+			], 403);
+		}
+
 		return response()->json([
 			'status' => true,
 			'message' => 'Data retrieved successfully.',
@@ -337,6 +362,13 @@ class C_Attandence
 				'status' => false,
 				'message' => 'Forbidden, Data not found!',
 			]);
+		}
+
+		if (!isGymAllowedForUser((int) $data->gym_id, $request->user()) || !isGymAllowedForUser((int) $request->gym_id, $request->user())) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.',
+			], 403);
 		}
 
 		$validator = $this->validationData($request, $id);
@@ -407,6 +439,13 @@ class C_Attandence
 			]);
 		}
 
+		if (!isGymAllowedForUser((int) $data->gym_id, $request->user())) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.',
+			], 403);
+		}
+
 		if ($data->at_check_out !== null) {
 			return response()->json([
 				'status' => false,
@@ -473,6 +512,13 @@ class C_Attandence
 				'status' => false,
 				'message' => 'Forbidden, Data not found!',
 			]);
+		}
+
+		if (!isGymAllowedForUser((int) $data->gym_id, $request->user())) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Akses ditolak untuk cabang gym ini.',
+			], 403);
 		}
 
 		try {
@@ -574,7 +620,9 @@ class C_Attandence
 		$usedCredit = (int) M_Attandence::where('membership_id', $membership->id)->sum('at_credit_used');
 		$remainingCredit = max(((int) $membership->m_remaining_credit) - $usedCredit, 0);
 
-		$gyms = DB::table('tbl_plan_gyms as pg')
+		$scopedGymIds = getUserScopedGymIds($request->user());
+
+		$gymQuery = DB::table('tbl_plan_gyms as pg')
 			->join('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
 			->leftJoin('tbl_profit_gyms as ps', 'pg.id', '=', 'ps.plan_gym_id')
 			->where('pg.plan_id', $membership->plan_id)
@@ -587,8 +635,24 @@ class C_Attandence
 				'ps.ps_weekly_limit',
 				'ps.ps_credit_limit'
 			)
-			->orderBy('g.g_name')
-			->get();
+			->orderBy('g.g_name');
+
+		if ($scopedGymIds !== null) {
+			if (empty($scopedGymIds)) {
+				$gyms = collect();
+			} else {
+				$gyms = $gymQuery->whereIn('g.id', $scopedGymIds)->get();
+			}
+		} else {
+			$gyms = $gymQuery->get();
+		}
+
+		if ($scopedGymIds !== null && $gyms->isEmpty()) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Paket member ini tidak mencakup cabang gym tempat Anda bertugas.',
+			], 422);
+		}
 
 		return response()->json([
 			'status'  => true,

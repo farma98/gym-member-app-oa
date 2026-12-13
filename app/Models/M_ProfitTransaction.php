@@ -60,8 +60,12 @@ class M_ProfitTransaction extends Model
 		return $this->belongsTo(M_User::class, 'updated_by');
 	}
 
-	public function getAllData(?string $status = null)
+	public function getAllData(?string $status = null, ?array $gymIds = null)
 	{
+		if ($gymIds !== null && empty($gymIds)) {
+			return collect();
+		}
+
 		$query = DB::table('tbl_profit_transactions as pt')
 			->leftJoin('tbl_gyms as g', 'pt.gym_id', '=', 'g.id')
 			->leftJoin('tbl_membership_payments as mp', 'pt.membership_payment_id', '=', 'mp.id')
@@ -81,6 +85,10 @@ class M_ProfitTransaction extends Model
 
 		if (!empty($status) && in_array($status, ['pending', 'completed', 'failed'], true)) {
 			$query->where('pt.pt_status', $status);
+		}
+
+		if ($gymIds !== null) {
+			$query->whereIn('pt.gym_id', $gymIds);
 		}
 
 		return $query->get();
@@ -112,10 +120,25 @@ class M_ProfitTransaction extends Model
 			->first();
 	}
 
-	public function getSummaryStats(): array
+	public function getSummaryStats(?array $gymIds = null): array
 	{
-		$agg = DB::table('tbl_profit_transactions')
-			->selectRaw("
+		if ($gymIds !== null && empty($gymIds)) {
+			return [
+				'total_count'      => 0,
+				'total_app_amount' => 0,
+				'total_gym_amount' => 0,
+				'total_amount'     => 0,
+				'pending_count'    => 0,
+				'completed_count'  => 0,
+			];
+		}
+
+		$query = DB::table('tbl_profit_transactions');
+		if ($gymIds !== null) {
+			$query->whereIn('gym_id', $gymIds);
+		}
+
+		$agg = $query->selectRaw("
 				COUNT(*) as total_count,
 				COALESCE(SUM(pt_app_amount), 0) as total_app_amount,
 				COALESCE(SUM(pt_gym_amount), 0) as total_gym_amount,

@@ -129,24 +129,44 @@ class C_Report
 		$gymId = $request->get('gym_id');
 		$status = $request->get('status');
 
-		$gyms = DB::table('tbl_gyms')->select('id', 'g_name')->orderBy('g_name')->get();
+		$scopedGymIds = getUserScopedGymIds($request->user());
+
+		$gymsQuery = DB::table('tbl_gyms')->select('id', 'g_name')->orderBy('g_name');
+		if ($scopedGymIds !== null) {
+			$gyms = empty($scopedGymIds)
+				? collect()
+				: $gymsQuery->whereIn('id', $scopedGymIds)->get();
+			// Cegah parameter tampering gym_id ke luar cabang yang diizinkan
+			if (!empty($gymId) && !in_array((int) $gymId, $scopedGymIds, true)) {
+				$gymId = null;
+			}
+		} else {
+			$gyms = $gymsQuery->get();
+		}
 
 		if ($tab === 'attendance') {
-			$query = DB::table('tbl_attandences as at')
-				->leftJoin('tbl_gyms as g', 'at.gym_id', '=', 'g.id')
-				->leftJoin('tbl_memberships as m', 'at.membership_id', '=', 'm.id')
-				->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-				->leftJoin('tbl_plans as pl', 'm.plan_id', '=', 'pl.id')
-				->select('at.*', 'g.g_name', 'u.name as member_name', 'pl.pl_name', 'pl.pl_type')
-				->whereDate('at.at_check_in', '>=', $startDate)
-				->whereDate('at.at_check_in', '<=', $endDate)
-				->orderByDesc('at.at_check_in');
+			if ($scopedGymIds !== null && empty($scopedGymIds)) {
+				$rows = collect();
+			} else {
+				$query = DB::table('tbl_attandences as at')
+					->leftJoin('tbl_gyms as g', 'at.gym_id', '=', 'g.id')
+					->leftJoin('tbl_memberships as m', 'at.membership_id', '=', 'm.id')
+					->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+					->leftJoin('tbl_plans as pl', 'm.plan_id', '=', 'pl.id')
+					->select('at.*', 'g.g_name', 'u.name as member_name', 'pl.pl_name', 'pl.pl_type')
+					->whereDate('at.at_check_in', '>=', $startDate)
+					->whereDate('at.at_check_in', '<=', $endDate)
+					->orderByDesc('at.at_check_in');
 
-			if (!empty($gymId)) {
-				$query->where('at.gym_id', $gymId);
+				if ($scopedGymIds !== null) {
+					$query->whereIn('at.gym_id', $scopedGymIds);
+				}
+				if (!empty($gymId)) {
+					$query->where('at.gym_id', $gymId);
+				}
+
+				$rows = $query->get();
 			}
-
-			$rows = $query->get();
 			$summary = [
 				'total_rows'       => $rows->count(),
 				'checked_out'      => $rows->whereNotNull('at_check_out')->count(),
@@ -154,25 +174,32 @@ class C_Report
 				'unique_members'   => $rows->pluck('membership_id')->unique()->count(),
 			];
 		} elseif ($tab === 'profit') {
-			$query = DB::table('tbl_profit_transactions as pt')
-				->leftJoin('tbl_gyms as g', 'pt.gym_id', '=', 'g.id')
-				->leftJoin('tbl_membership_payments as mp', 'pt.membership_payment_id', '=', 'mp.id')
-				->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
-				->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-				->leftJoin('tbl_plans as pl', 'm.plan_id', '=', 'pl.id')
-				->select('pt.*', 'g.g_name', 'mp.mp_transaction_reference', 'u.name as member_name', 'pl.pl_name', 'pl.pl_type')
-				->whereDate('pt.pt_transaction_date', '>=', $startDate)
-				->whereDate('pt.pt_transaction_date', '<=', $endDate)
-				->orderByDesc('pt.id');
+			if ($scopedGymIds !== null && empty($scopedGymIds)) {
+				$rows = collect();
+			} else {
+				$query = DB::table('tbl_profit_transactions as pt')
+					->leftJoin('tbl_gyms as g', 'pt.gym_id', '=', 'g.id')
+					->leftJoin('tbl_membership_payments as mp', 'pt.membership_payment_id', '=', 'mp.id')
+					->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
+					->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+					->leftJoin('tbl_plans as pl', 'm.plan_id', '=', 'pl.id')
+					->select('pt.*', 'g.g_name', 'mp.mp_transaction_reference', 'u.name as member_name', 'pl.pl_name', 'pl.pl_type')
+					->whereDate('pt.pt_transaction_date', '>=', $startDate)
+					->whereDate('pt.pt_transaction_date', '<=', $endDate)
+					->orderByDesc('pt.id');
 
-			if (!empty($gymId)) {
-				$query->where('pt.gym_id', $gymId);
-			}
-			if (!empty($status) && in_array($status, ['pending', 'completed', 'failed'], true)) {
-				$query->where('pt.pt_status', $status);
-			}
+				if ($scopedGymIds !== null) {
+					$query->whereIn('pt.gym_id', $scopedGymIds);
+				}
+				if (!empty($gymId)) {
+					$query->where('pt.gym_id', $gymId);
+				}
+				if (!empty($status) && in_array($status, ['pending', 'completed', 'failed'], true)) {
+					$query->where('pt.pt_status', $status);
+				}
 
-			$rows = $query->get();
+				$rows = $query->get();
+			}
 			$summary = [
 				'total_rows'       => $rows->count(),
 				'total_app_amount' => (int) $rows->sum('pt_app_amount'),
@@ -181,30 +208,50 @@ class C_Report
 				'pending_count'    => $rows->where('pt_status', 'pending')->count(),
 			];
 		} else {
-			$query = DB::table('tbl_membership_payments as mp')
-				->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
-				->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
-				->leftJoin('tbl_plans as pl', 'm.plan_id', '=', 'pl.id')
-				->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
-				->select('mp.*', 'u.name as member_name', 'm.m_type', 'pl.pl_name', 'pm.pm_name')
-				->where(function ($q) use ($startDate, $endDate) {
-					$q->where(function ($sub) use ($startDate, $endDate) {
-						$sub->whereNotNull('mp.mp_payment_date')
-							->whereDate('mp.mp_payment_date', '>=', $startDate)
-							->whereDate('mp.mp_payment_date', '<=', $endDate);
-					})->orWhere(function ($sub) use ($startDate, $endDate) {
-						$sub->whereNull('mp.mp_payment_date')
-							->whereDate('mp.created_at', '>=', $startDate)
-							->whereDate('mp.created_at', '<=', $endDate);
+			if ($scopedGymIds !== null && empty($scopedGymIds)) {
+				$rows = collect();
+			} else {
+				$query = DB::table('tbl_membership_payments as mp')
+					->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
+					->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+					->leftJoin('tbl_plans as pl', 'm.plan_id', '=', 'pl.id')
+					->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
+					->select('mp.*', 'u.name as member_name', 'm.m_type', 'pl.pl_name', 'pm.pm_name')
+					->where(function ($q) use ($startDate, $endDate) {
+						$q->where(function ($sub) use ($startDate, $endDate) {
+							$sub->whereNotNull('mp.mp_payment_date')
+								->whereDate('mp.mp_payment_date', '>=', $startDate)
+								->whereDate('mp.mp_payment_date', '<=', $endDate);
+						})->orWhere(function ($sub) use ($startDate, $endDate) {
+							$sub->whereNull('mp.mp_payment_date')
+								->whereDate('mp.created_at', '>=', $startDate)
+								->whereDate('mp.created_at', '<=', $endDate);
+						});
+					})
+					->orderByDesc('mp.id');
+
+				if ($scopedGymIds !== null) {
+					$query->whereExists(function ($sub) use ($scopedGymIds) {
+						$sub->select(DB::raw(1))
+							->from('tbl_plan_gyms as pg')
+							->whereColumn('pg.plan_id', 'm.plan_id')
+							->whereIn('pg.gym_id', $scopedGymIds);
 					});
-				})
-				->orderByDesc('mp.id');
+				}
+				if (!empty($gymId)) {
+					$query->whereExists(function ($sub) use ($gymId) {
+						$sub->select(DB::raw(1))
+							->from('tbl_plan_gyms as pg')
+							->whereColumn('pg.plan_id', 'm.plan_id')
+							->where('pg.gym_id', $gymId);
+					});
+				}
+				if (!empty($status) && in_array($status, ['pending', 'completed', 'failed'], true)) {
+					$query->where('mp.mp_status', $status);
+				}
 
-			if (!empty($status) && in_array($status, ['pending', 'completed', 'failed'], true)) {
-				$query->where('mp.mp_status', $status);
+				$rows = $query->get();
 			}
-
-			$rows = $query->get();
 			$summary = [
 				'total_rows'      => $rows->count(),
 				'completed_total' => (int) $rows->where('mp_status', 'completed')->sum('mp_amount'),

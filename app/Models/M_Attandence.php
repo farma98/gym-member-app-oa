@@ -66,16 +66,24 @@ class M_Attandence extends Model
 		return $this->belongsTo(M_User::class, 'updated_by');
 	}
 
-	public function getAllData()
+	public function getAllData(?array $gymIds = null)
 	{
-		return DB::table('tbl_attandences as at')
-			->select('at.id', 'u.name', 'p.pl_name', 'p.pl_type', 'at.at_check_in', 'at.at_check_out', 'at_credit_used', 'g.g_name')
+		$query = DB::table('tbl_attandences as at')
+			->select('at.id', 'at.gym_id', 'u.name', 'p.pl_name', 'p.pl_type', 'at.at_check_in', 'at.at_check_out', 'at_credit_used', 'g.g_name')
 			->leftJoin('tbl_gyms as g', 'g.id', '=', 'at.gym_id')
 			->leftJoin('tbl_memberships as m', 'm.id', '=', 'at.membership_id')
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
 			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-			->orderBy('at.at_check_in', 'desc') // recommended
-			->get();
+			->orderBy('at.at_check_in', 'desc');
+
+		if ($gymIds !== null) {
+			if (empty($gymIds)) {
+				return collect();
+			}
+			$query->whereIn('at.gym_id', $gymIds);
+		}
+
+		return $query->get();
 	}
 
 	public function getDetailDataById($id)

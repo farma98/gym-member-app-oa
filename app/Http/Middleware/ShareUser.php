@@ -33,15 +33,38 @@ class ShareUser
 
 		if ($user) {
 			try {
-				$pendingPayments = DB::table('tbl_membership_payments')
-					->where('mp_status', 'pending')
-					->count();
-				$pendingReviews = DB::table('tbl_gym_reviews')
-					->where('gr_is_approved', false)
-					->count();
-				$pendingProfits = DB::table('tbl_profit_transactions')
-					->where('pt_status', 'pending')
-					->count();
+				$scopedGymIds = getUserScopedGymIds($user);
+
+				$pendingPaymentsQuery = DB::table('tbl_membership_payments as mp')
+					->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
+					->where('mp.mp_status', 'pending');
+
+				$pendingReviewsQuery = DB::table('tbl_gym_reviews')
+					->where('gr_is_approved', false);
+
+				$pendingProfitsQuery = DB::table('tbl_profit_transactions')
+					->where('pt_status', 'pending');
+
+				if ($scopedGymIds !== null) {
+					if (empty($scopedGymIds)) {
+						$pendingPayments = 0;
+						$pendingReviews = 0;
+						$pendingProfits = 0;
+					} else {
+						$pendingPayments = $pendingPaymentsQuery->whereExists(function ($sub) use ($scopedGymIds) {
+							$sub->select(DB::raw(1))
+								->from('tbl_plan_gyms as pg')
+								->whereColumn('pg.plan_id', 'm.plan_id')
+								->whereIn('pg.gym_id', $scopedGymIds);
+						})->count();
+						$pendingReviews = $pendingReviewsQuery->whereIn('gym_id', $scopedGymIds)->count();
+						$pendingProfits = $pendingProfitsQuery->whereIn('gym_id', $scopedGymIds)->count();
+					}
+				} else {
+					$pendingPayments = $pendingPaymentsQuery->count();
+					$pendingReviews = $pendingReviewsQuery->count();
+					$pendingProfits = $pendingProfitsQuery->count();
+				}
 
 				$navbarAlerts = [
 					'pending_payments' => $pendingPayments,

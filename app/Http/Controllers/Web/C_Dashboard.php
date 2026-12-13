@@ -80,7 +80,8 @@ class C_Dashboard extends Controller
 			$start = $pagination['start'];
 			$length = $pagination['length'];
 			$page = $pagination['page'];
-			$data = $this->M_Attandence->getAllData();
+			$scopedGymIds = getUserScopedGymIds($request->user());
+			$data = $this->M_Attandence->getAllData($scopedGymIds);
 
 			return DataTables::of($data)
 				->addIndexColumn()

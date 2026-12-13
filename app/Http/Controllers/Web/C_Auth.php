@@ -109,8 +109,8 @@ class C_Auth
 				]);
 			}
 
-			// Check if role allowed for admin panel (superadmin & owner / level <= 2)
-			if (!isAdminRole($user)) {
+			// Check if role allowed for web panel (superadmin, owner/mitra, & staff / level <= 3; customer ditolak)
+			if (!canAccessWebPanel($user)) {
 				return response()->json([
 					'status' => 'invalid',
 					'errors' => ["Your Account is not allowed to login!"]

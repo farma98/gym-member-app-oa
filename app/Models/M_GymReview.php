@@ -73,16 +73,24 @@ class M_GymReview extends Model
 		return $this->belongsTo(M_User::class, 'updated_by');
 	}
 
-	public function getAllData()
+	public function getAllData(?array $gymIds = null)
 	{
-		return DB::table('tbl_gym_reviews as gr')
-			->select('gr.id', 'u.name', 'p.pl_name', 'p.pl_type', 'g.g_name', 'gr.gr_rating', 'gr.gr_is_approved', 'gr.created_at as date_review')
+		$query = DB::table('tbl_gym_reviews as gr')
+			->select('gr.id', 'gr.gym_id', 'u.name', 'p.pl_name', 'p.pl_type', 'g.g_name', 'gr.gr_rating', 'gr.gr_is_approved', 'gr.created_at as date_review')
 			->leftJoin('tbl_gyms as g', 'g.id', '=', 'gr.gym_id')
 			->leftJoin('tbl_memberships as m', 'm.id', '=', 'gr.membership_id')
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
 			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-			->orderBy('gr.id', 'desc')
-			->get();
+			->orderBy('gr.id', 'desc');
+
+		if ($gymIds !== null) {
+			if (empty($gymIds)) {
+				return collect();
+			}
+			$query->whereIn('gr.gym_id', $gymIds);
+		}
+
+		return $query->get();
 	}
 
 	public function getAllDataApi()
