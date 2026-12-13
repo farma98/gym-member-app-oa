@@ -928,4 +928,245 @@ class SystemSecurityAndFlowTest extends TestCase
 			->assertSee('https://apps.apple.com/app/id123456789')
 			->assertSee($setting->st_logo);
 	}
+
+	public function test_tahap3_mitra_staff_gym_scoping_and_payment_invoice_pdf(): void
+	{
+		$admin = M_User::where('email', 'applicator@example.com')->firstOrFail();
+		$staffRoleId = M_Role::where('r_level', 3)->value('id');
+		$customerRoleId = M_Role::where('r_level', 4)->value('id');
+		$provinceId = DB::table('tbl_provincies')->value('id');
+		$cityId = DB::table('tbl_cities')->value('id');
+
+		// 1. Siapkan 2 cabang gym terpisah: Alpha & Beta
+		$gymAlpha = M_Gym::create([
+			'province_id' => $provinceId,
+			'city_id'     => $cityId,
+			'g_name'      => 'Alpha Fit Club',
+			'g_is_active' => true,
+			'g_is_open'   => true,
+			'created_by'  => $admin->id,
+		]);
+
+		$gymBeta = M_Gym::create([
+			'province_id' => $provinceId,
+			'city_id'     => $cityId,
+			'g_name'      => 'Beta Iron Studio',
+			'g_is_active' => true,
+			'g_is_open'   => true,
+			'created_by'  => $admin->id,
+		]);
+
+		// Staff khusus ditugaskan ke Gym Alpha saja
+		$staffAlpha = M_User::create([
+			'role_id'  => $staffRoleId,
+			'name'     => 'Staff Alpha',
+			'username' => 'staffalpha',
+			'email'    => 'staffalpha@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		DB::table('tbl_gym_staffs')->insert([
+			'user_id'      => $staffAlpha->id,
+			'gym_id'       => $gymAlpha->id,
+			'gs_is_active' => true,
+			'created_by'   => $admin->id,
+			'created_at'   => now(),
+		]);
+
+		// Beri akses RBAC ke role Staff untuk modul terkait
+		$menuLinks = ['dashboard', 'gym_attandence', 'gym_review', 'md_profit_transaction', 'gym_transaction', 'gym_report'];
+		$menuIds = DB::table('tbl_menus')->whereIn('a_link', $menuLinks)->pluck('id');
+		foreach ($menuIds as $menuId) {
+			DB::table('tbl_accesses')->updateOrInsert(
+				['role_id' => $staffRoleId, 'menu_id' => $menuId],
+				[
+					'a_menu'     => true,
+					'a_read'     => true,
+					'a_create'   => true,
+					'a_update'   => true,
+					'a_delete'   => true,
+					'a_approve'  => true,
+					'created_by' => $admin->id,
+					'created_at' => now(),
+				]
+			);
+		}
+
+		// Customer, Plans, PlanGyms, ProfitGyms, Memberships, Payments, Attendances, Reviews, Profits
+		$customer = M_User::create([
+			'role_id'  => $customerRoleId,
+			'name'     => 'Dina Member Scope',
+			'username' => 'dinascope',
+			'email'    => 'dina@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$planAlpha = M_Plan::create([
+			'pl_name'           => 'Alpha Monthly',
+			'pl_type'           => 'duration',
+			'pl_duration_month' => 1,
+			'pl_price'          => 200000,
+			'pl_is_active'      => true,
+			'created_by'        => $admin->id,
+		]);
+
+		$planBeta = M_Plan::create([
+			'pl_name'           => 'Beta Monthly',
+			'pl_type'           => 'duration',
+			'pl_duration_month' => 1,
+			'pl_price'          => 300000,
+			'pl_is_active'      => true,
+			'created_by'        => $admin->id,
+		]);
+
+		$pgAlpha = M_PlanGym::create(['plan_id' => $planAlpha->id, 'gym_id' => $gymAlpha->id, 'pg_is_active' => true, 'created_by' => $admin->id]);
+		$pgBeta = M_PlanGym::create(['plan_id' => $planBeta->id, 'gym_id' => $gymBeta->id, 'pg_is_active' => true, 'created_by' => $admin->id]);
+
+		$profitRuleAlpha = M_ProfitGym::create([
+			'plan_gym_id' => $pgAlpha->id, 'ps_app_percentage' => 20, 'ps_app_flat_fee' => 0,
+			'ps_gym_percentage' => 80, 'ps_gym_flat_fee' => 0, 'ps_is_active' => true,
+			'ps_daily_limit' => 2, 'ps_weekly_limit' => 7, 'ps_credit_limit' => 0, 'created_by' => $admin->id,
+		]);
+		$profitRuleBeta = M_ProfitGym::create([
+			'plan_gym_id' => $pgBeta->id, 'ps_app_percentage' => 20, 'ps_app_flat_fee' => 0,
+			'ps_gym_percentage' => 80, 'ps_gym_flat_fee' => 0, 'ps_is_active' => true,
+			'ps_daily_limit' => 2, 'ps_weekly_limit' => 7, 'ps_credit_limit' => 0, 'created_by' => $admin->id,
+		]);
+
+		$memAlpha = M_Membership::create([
+			'user_id' => $customer->id, 'plan_id' => $planAlpha->id, 'm_name' => 'Alpha Monthly',
+			'm_type' => 'duration', 'm_remaining_duration' => 30, 'm_start_date' => now()->subDay(),
+			'm_end_date' => now()->addDays(29), 'm_status' => 'completed', 'm_token' => 'TOKEN-ALPHA-1', 'created_by' => $admin->id,
+		]);
+		$memBeta = M_Membership::create([
+			'user_id' => $customer->id, 'plan_id' => $planBeta->id, 'm_name' => 'Beta Monthly',
+			'm_type' => 'duration', 'm_remaining_duration' => 30, 'm_start_date' => now()->subDay(),
+			'm_end_date' => now()->addDays(29), 'm_status' => 'completed', 'm_token' => 'TOKEN-BETA-1', 'created_by' => $admin->id,
+		]);
+
+		$pmId = DB::table('tbl_payment_methods')->insertGetId([
+			'pm_name' => 'QRIS', 'pm_is_active' => true, 'created_by' => $admin->id, 'created_at' => now(),
+		]);
+
+		$payAlphaDone = M_MembershipPayment::create([
+			'membership_id' => $memAlpha->id, 'payment_method_id' => $pmId, 'mp_name' => 'Alpha Monthly',
+			'mp_amount' => 200000, 'mp_status' => 'completed', 'mp_payment_date' => now()->toDateString(),
+			'mp_transaction_reference' => 'REF-ALPHA-001', 'created_by' => $customer->id,
+		]);
+		$payAlphaPending = M_MembershipPayment::create([
+			'membership_id' => $memAlpha->id, 'payment_method_id' => $pmId, 'mp_name' => 'Alpha Pending',
+			'mp_amount' => 200000, 'mp_status' => 'pending', 'created_by' => $customer->id,
+		]);
+		$payBetaDone = M_MembershipPayment::create([
+			'membership_id' => $memBeta->id, 'payment_method_id' => $pmId, 'mp_name' => 'Beta Monthly',
+			'mp_amount' => 300000, 'mp_status' => 'completed', 'mp_payment_date' => now()->toDateString(),
+			'mp_transaction_reference' => 'REF-BETA-001', 'created_by' => $customer->id,
+		]);
+
+		$attAlphaId = DB::table('tbl_attandences')->insertGetId([
+			'membership_id' => $memAlpha->id, 'gym_id' => $gymAlpha->id, 'at_check_in' => now(),
+			'at_credit_used' => 0, 'created_by' => $admin->id, 'created_at' => now(),
+		]);
+		$attBetaId = DB::table('tbl_attandences')->insertGetId([
+			'membership_id' => $memBeta->id, 'gym_id' => $gymBeta->id, 'at_check_in' => now(),
+			'at_credit_used' => 0, 'created_by' => $admin->id, 'created_at' => now(),
+		]);
+
+		$revAlpha = M_GymReview::create([
+			'gym_id' => $gymAlpha->id, 'membership_id' => $memAlpha->id, 'gr_rating' => 5,
+			'gr_review' => 'Review Alpha', 'gr_is_approved' => false, 'created_by' => $customer->id,
+		]);
+		$revBeta = M_GymReview::create([
+			'gym_id' => $gymBeta->id, 'membership_id' => $memBeta->id, 'gr_rating' => 4,
+			'gr_review' => 'Review Beta', 'gr_is_approved' => false, 'created_by' => $customer->id,
+		]);
+
+		$ptAlphaId = DB::table('tbl_profit_transactions')->insertGetId([
+			'gym_id' => $gymAlpha->id, 'membership_payment_id' => $payAlphaDone->id, 'profit_gym_id' => $profitRuleAlpha->id,
+			'pt_app_amount' => 40000, 'pt_gym_amount' => 160000, 'pt_total_amount' => 200000,
+			'pt_status' => 'pending', 'pt_transaction_date' => now(), 'created_by' => $admin->id, 'created_at' => now(),
+		]);
+		$ptBetaId = DB::table('tbl_profit_transactions')->insertGetId([
+			'gym_id' => $gymBeta->id, 'membership_payment_id' => $payBetaDone->id, 'profit_gym_id' => $profitRuleBeta->id,
+			'pt_app_amount' => 60000, 'pt_gym_amount' => 240000, 'pt_total_amount' => 300000,
+			'pt_status' => 'pending', 'pt_transaction_date' => now(), 'created_by' => $admin->id, 'created_at' => now(),
+		]);
+
+		// 2. Login Web sebagai Staff Gym Alpha
+		auth()->shouldUse('web');
+		$this->postJson('/auth/login', [
+			'email'    => 'staffalpha@example.com',
+			'password' => 'Password1!',
+		])->assertOk()->assertJsonPath('status', true);
+
+		$this->assertEquals([$gymAlpha->id], getUserScopedGymIds($staffAlpha));
+
+		// Report hanya tampilkan Gym Alpha (meski coba tamper ?gym_id=gymBeta)
+		$this->get('/report?tab=attendance&gym_id=' . $gymBeta->id)
+			->assertOk()
+			->assertSee('Alpha Fit Club')
+			->assertDontSee('Beta Iron Studio');
+
+		$this->get('/report?tab=profit')
+			->assertOk()
+			->assertSee('Alpha Fit Club')
+			->assertDontSee('Beta Iron Studio');
+
+		// Attendance cross-gym diblokir 403, cabang sendiri 200
+		$this->getJson('/attandence/show/' . Crypt::encrypt($attBetaId))->assertStatus(403);
+		$this->getJson('/attandence/show/' . Crypt::encrypt($attAlphaId))->assertOk()->assertJsonPath('status', true);
+		$this->postJson('/attandence/store', [
+			'membership_id' => $memBeta->id,
+			'gym_id'        => $gymBeta->id,
+			'at_check_in'   => now()->format('H:i'),
+		])->assertStatus(403);
+
+		// QR scanVerify untuk paket Beta-only ditolak 422 bagi Staff Alpha; paket Alpha sukses 200
+		$this->postJson('/attandence/scanVerify', ['token' => 'TOKEN-BETA-1'])->assertStatus(422);
+		$this->postJson('/attandence/scanVerify', ['token' => 'TOKEN-ALPHA-1'])
+			->assertOk()
+			->assertJsonCount(1, 'data.gyms')
+			->assertJsonPath('data.gyms.0.id', $gymAlpha->id);
+
+		// Review & Profit Transaction cross-gym diblokir 403, cabang sendiri 200
+		$this->getJson('/gym_review/show/' . Crypt::encrypt($revBeta->id))->assertStatus(403);
+		$this->getJson('/gym_review/show/' . Crypt::encrypt($revAlpha->id))->assertOk()->assertJsonPath('status', true);
+		$this->getJson('/profit_transaction/show/' . Crypt::encrypt($ptBetaId))->assertStatus(403);
+		$this->getJson('/profit_transaction/show/' . Crypt::encrypt($ptAlphaId))->assertOk()->assertJsonPath('status', true);
+
+		// Invoice PDF: completed Alpha -> 200, pending Alpha -> 422, completed Beta -> 403
+		$this->get('/membership_payment/invoice/' . Crypt::encrypt($payAlphaDone->id))
+			->assertOk()
+			->assertSee('INVOICE')
+			->assertSee('LUNAS / COMPLETED')
+			->assertSee('REF-ALPHA-001')
+			->assertSee('Dina Member Scope')
+			->assertSee('Alpha Fit Club')
+			->assertSee('200.000');
+
+		$this->get('/membership_payment/invoice/' . Crypt::encrypt($payAlphaPending->id))
+			->assertStatus(422);
+
+		$this->get('/membership_payment/invoice/' . Crypt::encrypt($payBetaDone->id))
+			->assertStatus(403);
+
+		// 3. Logout Staff lalu login sebagai Superadmin -> bebas akses seluruh cabang & invoice Beta
+		$this->postJson('/auth/logout')->assertOk();
+		$this->postJson('/auth/login', [
+			'email'    => 'applicator@example.com',
+			'password' => 'password123',
+		])->assertOk()->assertJsonPath('status', true);
+
+		$this->get('/report?tab=attendance')
+			->assertOk()
+			->assertSee('Alpha Fit Club')
+			->assertSee('Beta Iron Studio');
+
+		$this->get('/membership_payment/invoice/' . Crypt::encrypt($payBetaDone->id))
+			->assertOk()
+			->assertSee('REF-BETA-001')
+			->assertSee('Beta Iron Studio');
+	}
 }

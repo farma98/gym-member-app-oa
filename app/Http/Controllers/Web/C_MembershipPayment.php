@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Models\M_Membership;
 use App\Models\M_MembershipPayment;
+use App\Models\M_Setting;
 use Carbon\Carbon;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
@@ -18,6 +19,9 @@ use Illuminate\Support\Facades\Storage;
 
 class C_MembershipPayment
 {
+	protected $user;
+	protected $M_MembershipPayment;
+
 	public function __construct(Request $request)
 	{
 		$this->user = $request->user();
@@ -50,7 +54,8 @@ class C_MembershipPayment
 			$length = $pagination['length'];
 			$page = $pagination['page'];
 
-			$data = $this->M_MembershipPayment->getAllData();
+			$scopedGymIds = getUserScopedGymIds($request->user());
+			$data = $this->M_MembershipPayment->getAllData($scopedGymIds);
 			return DataTables::of($data)
 				->addIndexColumn()
 				->addColumn('mp_name', function ($row) {
@@ -115,6 +120,15 @@ class C_MembershipPayment
 										<i class="fas fa-eye text-info me-2"></i> Detail
 									</a>
 								</li>';
+
+					if ($row->mp_status === 'completed') {
+						$invoiceUrl = route('membership_payment.invoice', $encryptedId);
+						$dropdown .= '<li>
+									<a href="' . $invoiceUrl . '" target="_blank" class="dropdown-item text-primary">
+										<i class="fas fa-file-invoice me-2"></i> Cetak Invoice
+									</a>
+								</li>';
+					}
 
 					if (in_array($row->mp_status, ['pending', 'failed'])) {
 						$dropdown .= '<li>
@@ -477,6 +491,97 @@ class C_MembershipPayment
 				'error' => $e->getMessage()
 			]);
 		}
+	}
+
+	public function invoice(Request $request, $idEncrypted)
+	{
+		checkAccess('gym_transaction', 'a_read');
+
+		try {
+			$id = Crypt::decrypt($idEncrypted);
+		} catch (DecryptException $e) {
+			abort(404, 'ID invoice tidak valid.');
+		}
+
+		$invoice = DB::table('tbl_membership_payments as mp')
+			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as pl', 'm.plan_id', '=', 'pl.id')
+			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
+			->select(
+				'mp.*',
+				'm.plan_id',
+				'm.m_name',
+				'm.m_type',
+				'm.m_start_date',
+				'm.m_end_date',
+				'm.m_remaining_credit',
+				'm.m_remaining_duration',
+				'm.m_qrcode_path',
+				'm.m_token',
+				'u.name as member_name',
+				'u.email as member_email',
+				'u.phone as member_phone',
+				'u.address as member_address',
+				'pl.pl_name',
+				'pl.pl_type',
+				'pl.pl_price',
+				'pl.pl_duration_month',
+				'pm.pm_name'
+			)
+			->where('mp.id', $id)
+			->first();
+
+		if (!$invoice) {
+			abort(404, 'Data pembayaran tidak ditemukan.');
+		}
+
+		if ($invoice->mp_status !== 'completed') {
+			abort(422, 'Invoice resmi hanya tersedia untuk pembayaran yang sudah selesai (COMPLETED).');
+		}
+
+		// Validasi scoping gym untuk Mitra / Staff
+		$scopedGymIds = getUserScopedGymIds($request->user());
+		if ($scopedGymIds !== null) {
+			$hasAccess = !empty($scopedGymIds) && DB::table('tbl_plan_gyms')
+				->where('plan_id', $invoice->plan_id)
+				->whereIn('gym_id', $scopedGymIds)
+				->exists();
+
+			if (!$hasAccess) {
+				abort(403, 'Anda tidak memiliki akses untuk melihat invoice transaksi ini.');
+			}
+		}
+
+		$eligibleGyms = DB::table('tbl_plan_gyms as pg')
+			->join('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
+			->where('pg.plan_id', $invoice->plan_id)
+			->where('pg.pg_is_active', 1)
+			->pluck('g.g_name')
+			->all();
+
+		$setting = M_Setting::where('id', 1)->first();
+		$paidDate = $invoice->mp_payment_date ?: $invoice->updated_at ?: $invoice->created_at;
+		$invoiceNumber = $invoice->mp_transaction_reference
+			?: ('INV-GMA-' . Carbon::parse($paidDate)->format('Ym') . '-' . str_pad((string) $invoice->id, 5, '0', STR_PAD_LEFT));
+
+		$qrUrl = (!empty($invoice->m_qrcode_path) && Storage::disk('public')->exists($invoice->m_qrcode_path))
+			? asset('storage/' . $invoice->m_qrcode_path)
+			: null;
+
+		$logoUrl = (!empty($setting?->st_logo) && Storage::disk('public')->exists($setting->st_logo))
+			? asset('storage/' . $setting->st_logo)
+			: null;
+
+		return view('pages.home.membership_payment.invoice', compact(
+			'invoice',
+			'invoiceNumber',
+			'eligibleGyms',
+			'setting',
+			'paidDate',
+			'qrUrl',
+			'logoUrl'
+		));
 	}
 
 	public function verify($token)

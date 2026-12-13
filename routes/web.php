@@ -103,6 +103,7 @@ Route::group(
 			Route::get('/show/{id}', [C_MembershipPayment::class, 'show'])->name('membership_payment.show');
 			Route::get('/status/{id}', [C_MembershipPayment::class, 'status'])->name('membership_payment.status');
 			Route::put('/confirm/{id}', [C_MembershipPayment::class, 'confirm'])->name('membership_payment.confirm');
+			Route::get('/invoice/{id}', [C_MembershipPayment::class, 'invoice'])->name('membership_payment.invoice');
 			Route::get('/verify/{token}', [C_MembershipPayment::class, 'verify'])->name('membership_payment.verify');
 		});
 
