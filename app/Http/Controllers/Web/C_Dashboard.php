@@ -12,6 +12,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class C_Dashboard extends Controller
 {
+	protected $M_Dashboard;
+	protected $M_Attandence;
+
 	public function __construct()
 	{
 		$this->M_Dashboard = new M_Dashboard();
@@ -28,6 +31,10 @@ class C_Dashboard extends Controller
 		$data['countUnsubscribe'] = $this->M_Dashboard->getCountUnsubscribe();
 		$data['countGym'] = $this->M_Dashboard->getCountGym();
 		$data['countCustomer'] = $this->M_Dashboard->getCountCustomer();
+		$data['revenueThisMonth'] = $this->M_Dashboard->getRevenueThisMonth();
+		$data['totalRevenue'] = $this->M_Dashboard->getTotalRevenue();
+		$data['profitSummary'] = $this->M_Dashboard->getProfitSummary();
+		$data['pendingCounts'] = $this->M_Dashboard->getPendingCounts();
 		$data['title'] = "";
 
 		return view('pages.home.dashboard.index', compact('data'));

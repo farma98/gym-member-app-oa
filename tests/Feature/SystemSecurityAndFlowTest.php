@@ -546,4 +546,207 @@ class SystemSecurityAndFlowTest extends TestCase
 			->assertOk()
 			->assertJsonPath('unread_count', 0);
 	}
+
+	public function test_tahap1_qr_scan_verify_report_module_and_dashboard_financial_kpis(): void
+	{
+		$admin = M_User::where('email', 'applicator@example.com')->firstOrFail();
+		$customerRoleId = M_Role::where('r_level', 4)->value('id');
+		$provinceId = DB::table('tbl_provincies')->value('id');
+		$cityId = DB::table('tbl_cities')->value('id');
+
+		// 1. Login Web sebagai Admin
+		auth()->shouldUse('web');
+		$this->postJson('/auth/login', [
+			'email'    => 'applicator@example.com',
+			'password' => 'password123',
+		])->assertOk()->assertJsonPath('status', true);
+
+		// Dashboard harus aman (HTTP 200) meskipun belum ada data membership (mostChoosePlan null)
+		$this->get('/dashboard')
+			->assertOk()
+			->assertSee('Omzet Bulan Ini')
+			->assertSee('Belum ada data');
+
+		// 2. Siapkan data Gym, Plan, Customer, Membership, Payment, Attendance, Review, Profit
+		$customer = M_User::create([
+			'role_id'  => $customerRoleId,
+			'name'     => 'Siti QR Member',
+			'username' => 'sitiqr',
+			'email'    => 'sitiqr@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$gym = M_Gym::create([
+			'province_id' => $provinceId,
+			'city_id'     => $cityId,
+			'g_name'      => 'Titan Gym Central',
+			'g_is_active' => true,
+			'g_is_open'   => true,
+			'created_by'  => $admin->id,
+		]);
+
+		$plan = M_Plan::create([
+			'pl_name'           => 'Credit 10 Pack',
+			'pl_type'           => 'credit',
+			'pl_duration_month' => 1,
+			'pl_credit'         => 10,
+			'pl_price'          => 250000,
+			'pl_is_active'      => true,
+			'created_by'        => $admin->id,
+		]);
+
+		$planGym = M_PlanGym::create([
+			'plan_id'      => $plan->id,
+			'gym_id'       => $gym->id,
+			'pg_is_active' => true,
+			'created_by'   => $admin->id,
+		]);
+
+		$activeMembership = M_Membership::create([
+			'user_id'            => $customer->id,
+			'plan_id'            => $plan->id,
+			'm_name'             => $plan->pl_name,
+			'm_type'             => 'credit',
+			'm_remaining_credit' => 10,
+			'm_start_date'       => now()->subDay(),
+			'm_end_date'         => now()->addDays(29),
+			'm_status'           => 'completed',
+			'm_token'            => 'QR-ACTIVE-TOKEN-999',
+			'created_by'         => $admin->id,
+		]);
+
+		$pendingMembership = M_Membership::create([
+			'user_id'            => $customer->id,
+			'plan_id'            => $plan->id,
+			'm_name'             => $plan->pl_name,
+			'm_type'             => 'credit',
+			'm_remaining_credit' => 10,
+			'm_status'           => 'pending',
+			'm_token'            => 'QR-PENDING-TOKEN-000',
+			'created_by'         => $admin->id,
+		]);
+
+		$paymentMethodId = DB::table('tbl_payment_methods')->insertGetId([
+			'pm_name'      => 'BCA Transfer',
+			'pm_is_active' => true,
+			'created_by'   => $admin->id,
+			'created_at'   => now(),
+		]);
+
+		$completedPayment = M_MembershipPayment::create([
+			'membership_id'     => $activeMembership->id,
+			'payment_method_id' => $paymentMethodId,
+			'mp_amount'         => 250000,
+			'mp_status'         => 'completed',
+			'created_by'        => $customer->id,
+		]);
+
+		M_MembershipPayment::create([
+			'membership_id'     => $pendingMembership->id,
+			'payment_method_id' => $paymentMethodId,
+			'mp_amount'         => 250000,
+			'mp_status'         => 'pending',
+			'created_by'        => $customer->id,
+		]);
+
+		M_GymReview::create([
+			'gym_id'         => $gym->id,
+			'membership_id'  => $activeMembership->id,
+			'gr_rating'      => 5,
+			'gr_review'      => 'Menunggu moderasi admin',
+			'gr_is_approved' => false,
+			'created_by'     => $customer->id,
+		]);
+
+		$profitGym = M_ProfitGym::create([
+			'plan_gym_id'       => $planGym->id,
+			'ps_app_percentage' => 20,
+			'ps_app_flat_fee'   => 0,
+			'ps_gym_percentage' => 80,
+			'ps_gym_flat_fee'   => 0,
+			'ps_is_active'      => true,
+			'ps_daily_limit'    => 1,
+			'ps_weekly_limit'   => 5,
+			'ps_credit_limit'   => 2,
+			'created_by'        => $admin->id,
+		]);
+
+		DB::table('tbl_profit_transactions')->insert([
+			'gym_id'                => $gym->id,
+			'membership_payment_id' => $completedPayment->id,
+			'profit_gym_id'         => $profitGym->id,
+			'pt_app_amount'         => 50000,
+			'pt_gym_amount'         => 200000,
+			'pt_total_amount'       => 250000,
+			'pt_status'             => 'pending',
+			'pt_transaction_date'   => now(),
+			'created_by'            => $admin->id,
+			'created_at'            => now(),
+		]);
+
+		// 3. Cek Dashboard KPI Keuangan & Action Alert Navbar
+		$this->get('/dashboard')
+			->assertOk()
+			->assertSee('250.000')
+			->assertSee('50.000')
+			->assertSee('200.000')
+			->assertSee('3 Pending')
+			->assertSee('Credit 10 Pack');
+
+		// 4. Cek Halaman Attendance & QR Scan Verify
+		$this->get('/attandence')
+			->assertOk()
+			->assertSee('Scan QR Check-in');
+
+		// Token tidak ditemukan -> 404
+		$this->postJson('/attandence/scanVerify', ['token' => 'TOKEN-TIDAK-ADA'])
+			->assertStatus(404)
+			->assertJsonPath('status', false);
+
+		// Token masih pending -> 422
+		$this->postJson('/attandence/scanVerify', ['token' => 'QR-PENDING-TOKEN-000'])
+			->assertStatus(422)
+			->assertJsonPath('status', false);
+
+		// Token aktif valid -> 200 dengan data member & gym eligible
+		$this->postJson('/attandence/scanVerify', ['token' => 'QR-ACTIVE-TOKEN-999'])
+			->assertOk()
+			->assertJsonPath('status', true)
+			->assertJsonPath('data.membership_id', $activeMembership->id)
+			->assertJsonPath('data.member_name', 'Siti QR Member')
+			->assertJsonPath('data.gyms.0.id', $gym->id);
+
+		// 5. Cek Report Module (3 Tab + Export CSV + Print PDF)
+		$this->get('/report?tab=payment')
+			->assertOk()
+			->assertSee('Laporan Operasional')
+			->assertSee('Siti QR Member')
+			->assertSee('250.000');
+
+		$this->get('/report?tab=attendance')->assertOk();
+
+		$this->get('/report?tab=profit')
+			->assertOk()
+			->assertSee('Titan Gym Central')
+			->assertSee('50.000');
+
+		$exportRes = $this->get('/report/export?tab=payment');
+		$exportRes->assertOk();
+		$csvContent = $exportRes->streamedContent();
+		$this->assertStringStartsWith("\xEF\xBB\xBF", $csvContent);
+		$this->assertStringContainsString('Siti QR Member', $csvContent);
+
+		$exportProfit = $this->get('/report/export?tab=profit');
+		$exportProfit->assertOk();
+		$this->assertStringContainsString('Titan Gym Central', $exportProfit->streamedContent());
+
+		$this->get('/report/print?tab=payment')
+			->assertOk()
+			->assertSee('Siti QR Member');
+
+		$this->get('/report/print?tab=profit')
+			->assertOk()
+			->assertSee('Titan Gym Central');
+	}
 }

@@ -8,6 +8,89 @@
 
         <div class="navbar-nav-right d-flex align-items-center" id="navbar-collapse">
             <ul class="navbar-nav flex-row align-items-center ms-auto">
+                <!-- Action Alerts Bell -->
+                @php
+                    $alerts = $navbarAlerts ?? ['pending_payments' => 0, 'pending_reviews' => 0, 'pending_profits' => 0, 'total' => 0];
+                @endphp
+                <li class="nav-item dropdown-notifications navbar-dropdown dropdown me-3 me-xl-2">
+                    <a class="nav-link dropdown-toggle hide-arrow position-relative" href="javascript:void(0);"
+                        data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                        title="Notifikasi Tindakan Admin">
+                        <i class="bx bx-bell bx-sm"></i>
+                        @if ($alerts['total'] > 0)
+                            <span class="badge bg-danger rounded-pill badge-notifications">{{ $alerts['total'] }}</span>
+                        @endif
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end py-0" style="min-width: 310px;">
+                        <li class="dropdown-menu-header border-bottom">
+                            <div class="dropdown-header d-flex align-items-center py-3">
+                                <h6 class="text-body mb-0 me-auto">Perlu Tindakan</h6>
+                                <span class="badge rounded-pill {{ $alerts['total'] > 0 ? 'bg-label-danger' : 'bg-label-secondary' }}">
+                                    {{ $alerts['total'] }} item
+                                </span>
+                            </div>
+                        </li>
+                        <li class="dropdown-notifications-list scrollable-container">
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item list-group-item-action dropdown-notifications-item">
+                                    <a href="{{ route('membership_payment') }}" class="d-flex align-items-center text-body">
+                                        <div class="flex-shrink-0 me-3">
+                                            <span class="avatar-initial rounded-circle bg-label-warning p-2">
+                                                <i class="bx bx-credit-card"></i>
+                                            </span>
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <h6 class="mb-0 small">Payment Pending</h6>
+                                            <small class="text-muted">Menunggu verifikasi pembayaran</small>
+                                        </div>
+                                        <span class="badge {{ $alerts['pending_payments'] > 0 ? 'bg-warning' : 'bg-label-secondary' }}">
+                                            {{ $alerts['pending_payments'] }}
+                                        </span>
+                                    </a>
+                                </li>
+                                <li class="list-group-item list-group-item-action dropdown-notifications-item">
+                                    <a href="{{ route('gym_review') }}" class="d-flex align-items-center text-body">
+                                        <div class="flex-shrink-0 me-3">
+                                            <span class="avatar-initial rounded-circle bg-label-info p-2">
+                                                <i class="bx bx-star"></i>
+                                            </span>
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <h6 class="mb-0 small">Review Belum Di-approve</h6>
+                                            <small class="text-muted">Moderasi ulasan member gym</small>
+                                        </div>
+                                        <span class="badge {{ $alerts['pending_reviews'] > 0 ? 'bg-info' : 'bg-label-secondary' }}">
+                                            {{ $alerts['pending_reviews'] }}
+                                        </span>
+                                    </a>
+                                </li>
+                                <li class="list-group-item list-group-item-action dropdown-notifications-item">
+                                    <a href="{{ route('profit_transaction') }}" class="d-flex align-items-center text-body">
+                                        <div class="flex-shrink-0 me-3">
+                                            <span class="avatar-initial rounded-circle bg-label-danger p-2">
+                                                <i class="bx bx-transfer"></i>
+                                            </span>
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <h6 class="mb-0 small">Profit Sharing Pending</h6>
+                                            <small class="text-muted">Payout mitra gym menunggu proses</small>
+                                        </div>
+                                        <span class="badge {{ $alerts['pending_profits'] > 0 ? 'bg-danger' : 'bg-label-secondary' }}">
+                                            {{ $alerts['pending_profits'] }}
+                                        </span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                        <li class="dropdown-menu-footer border-top text-center py-2">
+                            <a href="{{ route('notification') }}" class="small text-primary fw-semibold">
+                                Kelola Broadcast Notifikasi
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                <!--/ Action Alerts Bell -->
+
                 <!-- Quick links  -->
                 <li class="nav-item dropdown-shortcuts navbar-dropdown dropdown me-2 me-xl-0">
                     <a class="nav-link dropdown-toggle hide-arrow" href="javascript:void(0);" data-bs-toggle="dropdown"
@@ -18,27 +101,55 @@
                         <div class="dropdown-menu-header border-bottom">
                             <div class="dropdown-header d-flex align-items-center py-3">
                                 <h5 class="text-body mb-0 me-auto">Shortcuts</h5>
-                                <a href="javascript:void(0)" class="dropdown-shortcuts-add text-body"
-                                    data-bs-toggle="tooltip" data-bs-placement="top" title="Add shortcuts"><i
-                                        class="bx bx-sm bx-plus-circle"></i></a>
                             </div>
                         </div>
                         <div class="dropdown-shortcuts-list scrollable-container">
                             <div class="row row-bordered overflow-visible g-0">
                                 <div class="dropdown-shortcuts-item col">
-                                    <span class="dropdown-shortcuts-icon bg-label-secondary rounded-circle mb-2">
-                                        <i class="bx bx-calendar fs-4"></i>
+                                    <span class="dropdown-shortcuts-icon bg-label-success rounded-circle mb-2">
+                                        <i class="bx bx-qr-scan fs-4"></i>
                                     </span>
-                                    <a href="#" class="stretched-link">Calendar</a>
-                                    <small class="text-muted mb-0">Appointments</small>
+                                    <a href="{{ route('attandence') }}" class="stretched-link">Attendance</a>
+                                    <small class="text-muted mb-0">Scan QR Check-in</small>
+                                </div>
+                                <div class="dropdown-shortcuts-item col">
+                                    <span class="dropdown-shortcuts-icon bg-label-primary rounded-circle mb-2">
+                                        <i class="bx bx-file fs-4"></i>
+                                    </span>
+                                    <a href="{{ route('report') }}" class="stretched-link">Report</a>
+                                    <small class="text-muted mb-0">Excel &amp; Cetak PDF</small>
+                                </div>
+                            </div>
+                            <div class="row row-bordered overflow-visible g-0">
+                                <div class="dropdown-shortcuts-item col">
+                                    <span class="dropdown-shortcuts-icon bg-label-warning rounded-circle mb-2">
+                                        <i class="bx bx-credit-card fs-4"></i>
+                                    </span>
+                                    <a href="{{ route('membership_payment') }}" class="stretched-link">Payment</a>
+                                    <small class="text-muted mb-0">Verifikasi Transaksi</small>
+                                </div>
+                                <div class="dropdown-shortcuts-item col">
+                                    <span class="dropdown-shortcuts-icon bg-label-info rounded-circle mb-2">
+                                        <i class="bx bx-transfer fs-4"></i>
+                                    </span>
+                                    <a href="{{ route('profit_transaction') }}" class="stretched-link">Profit</a>
+                                    <small class="text-muted mb-0">Bagi Hasil Mitra</small>
+                                </div>
+                            </div>
+                            <div class="row row-bordered overflow-visible g-0">
+                                <div class="dropdown-shortcuts-item col">
+                                    <span class="dropdown-shortcuts-icon bg-label-secondary rounded-circle mb-2">
+                                        <i class="bx bx-bell fs-4"></i>
+                                    </span>
+                                    <a href="{{ route('notification') }}" class="stretched-link">Notification</a>
+                                    <small class="text-muted mb-0">Broadcast Member</small>
                                 </div>
                                 <div class="dropdown-shortcuts-item col">
                                     <span class="dropdown-shortcuts-icon bg-label-secondary rounded-circle mb-2">
-                                        <i class="bx bx-food-menu fs-4"></i>
+                                        <i class="bx bx-globe fs-4"></i>
                                     </span>
-                                    <a href="#" class="stretched-link">Invoice
-                                        App</a>
-                                    <small class="text-muted mb-0">Manage Accounts</small>
+                                    <a href="{{ route('landing') }}" target="_blank" class="stretched-link">Landing Page</a>
+                                    <small class="text-muted mb-0">Halaman Promosi</small>
                                 </div>
                             </div>
                             <div class="row row-bordered overflow-visible g-0">
@@ -46,48 +157,15 @@
                                     <span class="dropdown-shortcuts-icon bg-label-secondary rounded-circle mb-2">
                                         <i class="bx bx-user fs-4"></i>
                                     </span>
-                                    <a href="#" class="stretched-link">User App</a>
-                                    <small class="text-muted mb-0">Manage Users</small>
-                                </div>
-                                <div class="dropdown-shortcuts-item col">
-                                    <span class="dropdown-shortcuts-icon bg-label-secondary rounded-circle mb-2">
-                                        <i class="bx bx-check-shield fs-4"></i>
-                                    </span>
-                                    <a href="#" class="stretched-link">Role
-                                        Management</a>
-                                    <small class="text-muted mb-0">Permission</small>
-                                </div>
-                            </div>
-                            <div class="row row-bordered overflow-visible g-0">
-                                <div class="dropdown-shortcuts-item col">
-                                    <span class="dropdown-shortcuts-icon bg-label-secondary rounded-circle mb-2">
-                                        <i class="bx bx-pie-chart-alt-2 fs-4"></i>
-                                    </span>
-                                    <a href="#" class="stretched-link">Dashboard</a>
-                                    <small class="text-muted mb-0">User Profile</small>
+                                    <a href="{{ route('user') }}" class="stretched-link">Users</a>
+                                    <small class="text-muted mb-0">Kelola Akun</small>
                                 </div>
                                 <div class="dropdown-shortcuts-item col">
                                     <span class="dropdown-shortcuts-icon bg-label-secondary rounded-circle mb-2">
                                         <i class="bx bx-cog fs-4"></i>
                                     </span>
-                                    <a href="#" class="stretched-link">Setting</a>
-                                    <small class="text-muted mb-0">Account Settings</small>
-                                </div>
-                            </div>
-                            <div class="row row-bordered overflow-visible g-0">
-                                <div class="dropdown-shortcuts-item col">
-                                    <span class="dropdown-shortcuts-icon bg-label-secondary rounded-circle mb-2">
-                                        <i class="bx bx-help-circle fs-4"></i>
-                                    </span>
-                                    <a href="#" class="stretched-link">Help Center</a>
-                                    <small class="text-muted mb-0">FAQs & Articles</small>
-                                </div>
-                                <div class="dropdown-shortcuts-item col">
-                                    <span class="dropdown-shortcuts-icon bg-label-secondary rounded-circle mb-2">
-                                        <i class="bx bx-window-open fs-4"></i>
-                                    </span>
-                                    <a href="#" class="stretched-link">Modals</a>
-                                    <small class="text-muted mb-0">Useful Popups</small>
+                                    <a href="{{ route('setting') }}" class="stretched-link">Setting</a>
+                                    <small class="text-muted mb-0">Konfigurasi Sistem</small>
                                 </div>
                             </div>
                         </div>

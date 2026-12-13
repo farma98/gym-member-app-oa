@@ -59,6 +59,53 @@ class M_Dashboard extends Model
 			->count();
 	}
 
+	public function getRevenueThisMonth()
+	{
+		return (float) DB::table('tbl_membership_payments')
+			->where('mp_status', 'completed')
+			->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
+			->sum('mp_amount');
+	}
+
+	public function getTotalRevenue()
+	{
+		return (float) DB::table('tbl_membership_payments')
+			->where('mp_status', 'completed')
+			->sum('mp_amount');
+	}
+
+	public function getProfitSummary()
+	{
+		$row = DB::table('tbl_profit_transactions')
+			->selectRaw('COALESCE(SUM(pt_app_amount), 0) as app_total, COALESCE(SUM(pt_gym_amount), 0) as gym_total')
+			->first();
+
+		return [
+			'app_total' => (float) ($row->app_total ?? 0),
+			'gym_total' => (float) ($row->gym_total ?? 0),
+		];
+	}
+
+	public function getPendingCounts()
+	{
+		$pendingPayments = DB::table('tbl_membership_payments')
+			->where('mp_status', 'pending')
+			->count();
+		$pendingReviews = DB::table('tbl_gym_reviews')
+			->where('gr_is_approved', false)
+			->count();
+		$pendingProfits = DB::table('tbl_profit_transactions')
+			->where('pt_status', 'pending')
+			->count();
+
+		return [
+			'pending_payments' => $pendingPayments,
+			'pending_reviews'  => $pendingReviews,
+			'pending_profits'  => $pendingProfits,
+			'total'            => $pendingPayments + $pendingReviews + $pendingProfits,
+		];
+	}
+
 	public function getChartByOrder()
 	{
 		// 1. Ambil data 12 bulan terakhir dari DB

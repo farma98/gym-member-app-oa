@@ -2,6 +2,112 @@
 @include('pages.home.dashboard.css')
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
+        <!-- Financial & Action Alert KPIs -->
+        <div class="row mb-4">
+            <div class="col-xl-3 col-md-6 col-12 mb-3 mb-xl-0">
+                <div class="card h-100 border-start border-4 border-success">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <small class="text-muted text-uppercase fw-semibold">Omzet Bulan Ini</small>
+                                <h4 class="mb-1 mt-1 fw-bold text-success">
+                                    Rp {{ number_format($data['revenueThisMonth'] ?? 0, 0, ',', '.') }}
+                                </h4>
+                                <small class="text-muted">{{ now()->translatedFormat('F Y') }}</small>
+                            </div>
+                            <span class="avatar avatar-sm">
+                                <span class="avatar-initial rounded bg-label-success">
+                                    <i class="bx bx-trending-up fs-4"></i>
+                                </span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6 col-12 mb-3 mb-xl-0">
+                <div class="card h-100 border-start border-4 border-primary">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <small class="text-muted text-uppercase fw-semibold">Total Omzet</small>
+                                <h4 class="mb-1 mt-1 fw-bold text-primary">
+                                    Rp {{ number_format($data['totalRevenue'] ?? 0, 0, ',', '.') }}
+                                </h4>
+                                <a href="{{ route('report', ['tab' => 'payment']) }}" class="small text-primary">
+                                    Lihat Laporan <i class="bx bx-right-arrow-alt"></i>
+                                </a>
+                            </div>
+                            <span class="avatar avatar-sm">
+                                <span class="avatar-initial rounded bg-label-primary">
+                                    <i class="bx bx-wallet fs-4"></i>
+                                </span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6 col-12 mb-3 mb-md-0">
+                <div class="card h-100 border-start border-4 border-info">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <small class="text-muted text-uppercase fw-semibold">Bagi Hasil (App vs Gym)</small>
+                                <div class="mt-1">
+                                    <div class="small">
+                                        <span class="text-muted">Aplikasi:</span>
+                                        <strong class="text-info">Rp {{ number_format($data['profitSummary']['app_total'] ?? 0, 0, ',', '.') }}</strong>
+                                    </div>
+                                    <div class="small">
+                                        <span class="text-muted">Mitra Gym:</span>
+                                        <strong class="text-dark">Rp {{ number_format($data['profitSummary']['gym_total'] ?? 0, 0, ',', '.') }}</strong>
+                                    </div>
+                                </div>
+                                <a href="{{ route('profit_transaction') }}" class="small text-info">
+                                    Kelola Profit <i class="bx bx-right-arrow-alt"></i>
+                                </a>
+                            </div>
+                            <span class="avatar avatar-sm">
+                                <span class="avatar-initial rounded bg-label-info">
+                                    <i class="bx bx-pie-chart-alt-2 fs-4"></i>
+                                </span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6 col-12">
+                @php $pending = $data['pendingCounts'] ?? ['pending_payments' => 0, 'pending_reviews' => 0, 'pending_profits' => 0, 'total' => 0]; @endphp
+                <div class="card h-100 border-start border-4 {{ $pending['total'] > 0 ? 'border-warning' : 'border-secondary' }}">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <small class="text-muted text-uppercase fw-semibold">Perlu Tindakan</small>
+                            <span class="badge {{ $pending['total'] > 0 ? 'bg-warning' : 'bg-secondary' }}">
+                                {{ $pending['total'] }} Pending
+                            </span>
+                        </div>
+                        <div class="d-flex flex-column gap-1 mt-2 small">
+                            <a href="{{ route('membership_payment') }}" class="d-flex justify-content-between text-body">
+                                <span><i class="bx bx-credit-card text-warning me-1"></i>Payment Pending</span>
+                                <span class="badge bg-label-warning">{{ $pending['pending_payments'] }}</span>
+                            </a>
+                            <a href="{{ route('gym_review') }}" class="d-flex justify-content-between text-body">
+                                <span><i class="bx bx-star text-info me-1"></i>Review Moderasi</span>
+                                <span class="badge bg-label-info">{{ $pending['pending_reviews'] }}</span>
+                            </a>
+                            <a href="{{ route('profit_transaction') }}" class="d-flex justify-content-between text-body">
+                                <span><i class="bx bx-transfer text-danger me-1"></i>Payout Mitra</span>
+                                <span class="badge bg-label-danger">{{ $pending['pending_profits'] }}</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!--/ Financial & Action Alert KPIs -->
+
         <div class="row">
             <!-- Gamification Card -->
             <div class="col-lg-4 col-md-6 col-12 mb-4">
@@ -13,12 +119,19 @@
                     <div class="card-body">
                         <div class="row align-items-end">
                             <div class="col-6">
-                                <h1 class="display-6 text-primary mb-2 pt-4 pb-1 fs-3">
-                                    {{ $data['mostChoosePlan']->pl_name }}
-                                    ({{ $data['mostChoosePlan']->pl_type }})
-                                </h1>
-                                <small class="d-block mb-3">Total Subscribe
-                                    <br />{{ $data['mostChoosePlan']->total }}</small>
+                                @if (!empty($data['mostChoosePlan']))
+                                    <h1 class="display-6 text-primary mb-2 pt-4 pb-1 fs-3">
+                                        {{ $data['mostChoosePlan']->pl_name }}
+                                        ({{ $data['mostChoosePlan']->pl_type }})
+                                    </h1>
+                                    <small class="d-block mb-3">Total Subscribe
+                                        <br />{{ $data['mostChoosePlan']->total }}</small>
+                                @else
+                                    <h1 class="display-6 text-muted mb-2 pt-4 pb-1 fs-4">
+                                        Belum ada data
+                                    </h1>
+                                    <small class="d-block mb-3">Total Subscribe <br />0</small>
+                                @endif
                             </div>
                             <div class="col-6">
                                 <img src="../../assets/img/illustrations/prize-light.png" width="140" height="150"
@@ -36,7 +149,7 @@
             <div class="col-lg-4 col-md-6 col-12 mb-4">
                 <div class="card">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="card-title mb-0">Total By Plan 2025</h5>
+                        <h5 class="card-title mb-0">Total By Plan {{ date('Y') }}</h5>
                     </div>
                     <div class="card-body">
                         <div x-data="countByPlanChart()" x-init.once="init()" class="w-full">
