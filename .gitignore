@@ -44,3 +44,5 @@ pnpm-debug.log
 
 # Misc
 /public/mix-manifest.json
+
+/docs

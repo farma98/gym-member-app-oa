@@ -1,0 +1,549 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\M_Gym;
+use App\Models\M_GymReview;
+use App\Models\M_Membership;
+use App\Models\M_MembershipPayment;
+use App\Models\M_PaymentMethod;
+use App\Models\M_Plan;
+use App\Models\M_PlanGym;
+use App\Models\M_ProfitGym;
+use App\Models\M_Role;
+use App\Models\M_User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class SystemSecurityAndFlowTest extends TestCase
+{
+	use RefreshDatabase;
+
+	protected function setUp(): void
+	{
+		parent::setUp();
+		$this->seed();
+	}
+
+	public function test_web_login_rejects_customer_and_inactive_admin_and_handles_auto_logout(): void
+	{
+		$customerRoleId = M_Role::where('r_level', 4)->value('id');
+		$ownerRoleId = M_Role::where('r_level', 2)->value('id');
+
+		M_User::create([
+			'role_id'  => $customerRoleId,
+			'name'     => 'Customer Test',
+			'username' => 'customer_test',
+			'email'    => 'customer@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		M_User::create([
+			'role_id'  => $ownerRoleId,
+			'name'     => 'Inactive Owner',
+			'username' => 'inactive_owner',
+			'email'    => 'inactive@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 0,
+		]);
+
+		// Customer ditolak login ke Web Admin
+		$this->postJson('/auth/login', [
+			'email'    => 'customer@example.com',
+			'password' => 'Password1!',
+		])->assertOk()->assertJsonPath('status', 'invalid');
+
+		// Admin non-aktif ditolak login ke Web Admin
+		$this->postJson('/auth/login', [
+			'email'    => 'inactive@example.com',
+			'password' => 'Password1!',
+		])->assertOk()->assertJsonPath('status', 'invalid');
+
+		// Admin aktif berhasil login
+		$this->postJson('/auth/login', [
+			'email'    => 'applicator@example.com',
+			'password' => 'password123',
+		])->assertOk()->assertJsonPath('status', true);
+
+		$this->assertDatabaseHas('tbl_login_sessions', ['email' => 'applicator@example.com']);
+
+		// Auto-logout memperbarui tbl_users (bukan tbl_employees) tanpa error
+		$this->postJson('/auto-logout')
+			->assertOk()
+			->assertJsonPath('status', 'logged_out');
+
+		$this->assertDatabaseMissing('tbl_login_sessions', ['email' => 'applicator@example.com']);
+		$this->assertDatabaseHas('tbl_users', [
+			'email'        => 'applicator@example.com',
+			'is_logged_in' => 0,
+		]);
+	}
+
+	public function test_api_register_otp_login_and_authenticated_logout(): void
+	{
+		Mail::fake();
+
+		// Register
+		$this->postJson('/api/auth/register', [
+			'name'     => 'Member Baru',
+			'email'    => 'member@example.com',
+			'password' => 'Password1!',
+		])->assertCreated()->assertJsonPath('status', true);
+
+		$user = M_User::where('email', 'member@example.com')->first();
+		$this->assertNotNull($user);
+		$this->assertEquals(0, (int) $user->status);
+		$this->assertNotNull($user->otp_code);
+
+		// Login sebelum verifikasi OTP gagal (403)
+		$this->postJson('/api/auth/login', [
+			'email'    => 'member@example.com',
+			'password' => 'Password1!',
+		])->assertStatus(403);
+
+		// Verifikasi OTP
+		$this->postJson('/api/auth/verifyOtp', [
+			'email' => 'member@example.com',
+			'otp'   => $user->otp_code,
+		])->assertOk()->assertJsonPath('status', true);
+
+		$user->refresh();
+		$this->assertEquals(1, (int) $user->status);
+		$this->assertNotNull($user->account_verified_at);
+
+		// Login sukses & dapat token Sanctum
+		$loginRes = $this->postJson('/api/auth/login', [
+			'email'    => 'member@example.com',
+			'password' => 'Password1!',
+		])->assertOk()->assertJsonPath('status', true);
+
+		$token = $loginRes->json('data.token');
+		$this->assertNotEmpty($token);
+
+		// Logout terautentikasi menghapus token
+		$this->withHeader('Authorization', 'Bearer ' . $token)
+			->postJson('/api/auth/logout')
+			->assertOk()
+			->assertJsonPath('status', true);
+
+		$this->assertEquals(0, $user->tokens()->count());
+	}
+
+	public function test_api_authorization_prevents_customer_privilege_escalation_and_idor(): void
+	{
+		Storage::fake('public');
+
+		$admin = M_User::where('email', 'applicator@example.com')->firstOrFail();
+		$customerRoleId = M_Role::where('r_level', 4)->value('id');
+		$provinceId = DB::table('tbl_provincies')->value('id');
+		$cityId = DB::table('tbl_cities')->value('id');
+
+		$customerA = M_User::create([
+			'role_id'  => $customerRoleId,
+			'name'     => 'Customer A',
+			'username' => 'customera',
+			'email'    => 'customera@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$customerB = M_User::create([
+			'role_id'  => $customerRoleId,
+			'name'     => 'Customer B',
+			'username' => 'customerb',
+			'email'    => 'customerb@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$plan = M_Plan::create([
+			'pl_name'          => 'Credit 10',
+			'pl_type'          => 'credit',
+			'pl_description'   => 'Paket 10 kredit',
+			'pl_credit_amount' => 10,
+			'pl_valid_day'     => 45,
+			'pl_price'         => 250000,
+			'pl_is_active'     => true,
+			'created_by'       => $admin->id,
+		]);
+
+		$pm = M_PaymentMethod::create([
+			'pm_name'        => 'Transfer BCA',
+			'pm_type'        => 'manual',
+			'pm_description' => 'Manual transfer',
+			'pm_is_active'   => true,
+			'created_by'     => $admin->id,
+		]);
+
+		$gym = M_Gym::create([
+			'province_id' => $provinceId,
+			'city_id'     => $cityId,
+			'g_name'      => 'Gym Alpha',
+			'g_is_active' => true,
+			'g_is_open'   => true,
+			'created_by'  => $admin->id,
+		]);
+
+		$planGym = M_PlanGym::create([
+			'plan_id'      => $plan->id,
+			'gym_id'       => $gym->id,
+			'pg_is_active' => true,
+			'created_by'   => $admin->id,
+		]);
+
+		M_ProfitGym::create([
+			'plan_gym_id'       => $planGym->id,
+			'ps_app_percentage' => 20,
+			'ps_app_flat_fee'   => 5000,
+			'ps_gym_percentage' => 80,
+			'ps_gym_flat_fee'   => 10000,
+			'ps_is_active'      => true,
+			'ps_daily_limit'    => 1,
+			'ps_weekly_limit'   => 3,
+			'ps_credit_limit'   => 6,
+			'created_by'        => $admin->id,
+		]);
+
+		// Customer A mencoba buat membership atas nama Customer B -> harus dipaksa ke Customer A
+		Sanctum::actingAs($customerA);
+		$storeRes = $this->postJson('/api/membership/store', [
+			'user_id'           => $customerB->id,
+			'plan_id'           => $plan->id,
+			'payment_method_id' => $pm->id,
+		])->assertCreated()->assertJsonPath('status', true);
+
+		$membershipId = $storeRes->json('data.membership_id');
+		$membership = M_Membership::findOrFail($membershipId);
+		$this->assertEquals($customerA->id, $membership->user_id);
+
+		$payment = M_MembershipPayment::where('membership_id', $membershipId)->firstOrFail();
+
+		// Customer A TIDAK boleh konfirmasi pembayaran sendiri (403)
+		$this->putJson('/api/membership_payment/confirm/' . Crypt::encrypt($payment->id), [
+			'mp_status' => 'completed',
+		])->assertStatus(403);
+
+		// Customer A TIDAK boleh toggle status membership sendiri (403)
+		$this->postJson('/api/membership/status/' . Crypt::encrypt($membership->id))
+			->assertStatus(403);
+
+		// Admin mengonfirmasi pembayaran -> sukses, durasi 45 hari sesuai pl_valid_day, QR tersimpan di public disk
+		Sanctum::actingAs($admin);
+		$this->putJson('/api/membership_payment/confirm/' . Crypt::encrypt($payment->id), [
+			'mp_status' => 'completed',
+		])->assertOk()->assertJsonPath('status', true);
+
+		$membership->refresh();
+		$this->assertEquals('completed', $membership->m_status);
+		$this->assertNotNull($membership->m_token);
+		$this->assertEquals(45, (int) $membership->m_start_date->diffInDays($membership->m_end_date));
+		Storage::disk('public')->assertExists($membership->m_qrcode_path);
+
+		// Verifikasi QR token valid
+		$this->getJson('/api/membership_payment/verify/' . $membership->m_token)
+			->assertOk()
+			->assertJsonPath('status', true);
+
+		// Customer A check-in (kredit 6 dari 10) -> sukses
+		Sanctum::actingAs($customerA);
+		$attRes = $this->postJson('/api/attandence/store', [
+			'membership_id' => $membership->id,
+			'gym_id'        => $gym->id,
+			'at_check_in'   => now()->format('H:i'),
+		])->assertCreated()->assertJsonPath('status', true);
+
+		// Customer A check-in kedua di hari yang sama -> ditolak daily limit (422)
+		$this->postJson('/api/attandence/store', [
+			'membership_id' => $membership->id,
+			'gym_id'        => $gym->id,
+			'at_check_in'   => now()->format('H:i'),
+		])->assertStatus(422);
+
+		// Checkout pertama sukses, checkout kedua ditolak (422)
+		$attIdEnc = $attRes->json('data.attendance_id');
+		$this->postJson('/api/attandence/checkout/' . $attIdEnc)->assertOk();
+		$this->postJson('/api/attandence/checkout/' . $attIdEnc)->assertStatus(422);
+
+		// Customer A kirim review & coba self-approve via update -> gr_is_approved tetap false
+		$revRes = $this->postJson('/api/gym_review/store', [
+			'membership_id' => $membership->id,
+			'gym_id'        => $gym->id,
+			'gr_review'     => 'Mantap sekali!',
+			'gr_rating'     => 5,
+		])->assertCreated();
+
+		$reviewId = $revRes->json('data.id');
+		$this->putJson('/api/gym_review/update/' . Crypt::encrypt($reviewId), [
+			'membership_id'  => $membership->id,
+			'gym_id'         => $gym->id,
+			'gr_review'      => 'Mantap sekali updated!',
+			'gr_rating'      => 5,
+			'gr_is_approved' => 1,
+		])->assertOk();
+
+		$this->assertFalse((bool) M_GymReview::findOrFail($reviewId)->gr_is_approved);
+
+		// Delete review & membership via API berjalan bersih tanpa fatal error stdClass::delete()
+		$this->deleteJson('/api/gym_review/destroy/' . Crypt::encrypt($reviewId))
+			->assertOk()
+			->assertJsonPath('status', true);
+
+		$this->deleteJson('/api/membership/destroy/' . Crypt::encrypt($membership->id))
+			->assertOk()
+			->assertJsonPath('status', true);
+	}
+
+	public function test_public_landing_page_renders_live_gyms_plans_and_approved_reviews_only(): void
+	{
+		$admin = M_User::where('email', 'applicator@example.com')->firstOrFail();
+		$customerRoleId = M_Role::where('r_level', 4)->value('id');
+		$provinceId = DB::table('tbl_provincies')->value('id');
+		$cityId = DB::table('tbl_cities')->value('id');
+
+		$member = M_User::create([
+			'role_id'  => $customerRoleId,
+			'name'     => 'Budi Member',
+			'username' => 'budimember',
+			'email'    => 'budi@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$activeGym = M_Gym::create([
+			'province_id' => $provinceId,
+			'city_id'     => $cityId,
+			'g_name'      => 'Iron Peak Fitness',
+			'g_address'   => 'Jl. Sudirman No. 10',
+			'g_is_active' => true,
+			'g_is_open'   => true,
+			'created_by'  => $admin->id,
+		]);
+
+		M_Gym::create([
+			'province_id' => $provinceId,
+			'city_id'     => $cityId,
+			'g_name'      => 'Hidden Closed Gym',
+			'g_is_active' => false,
+			'g_is_open'   => false,
+			'created_by'  => $admin->id,
+		]);
+
+		$plan = M_Plan::create([
+			'pl_name'           => 'Pro Monthly',
+			'pl_type'           => 'duration',
+			'pl_description'    => 'Akses rutin 1 bulan',
+			'pl_duration_month' => 1,
+			'pl_price'          => 350000,
+			'pl_is_active'      => true,
+			'created_by'        => $admin->id,
+		]);
+
+		M_PlanGym::create([
+			'plan_id'      => $plan->id,
+			'gym_id'       => $activeGym->id,
+			'pg_is_active' => true,
+			'created_by'   => $admin->id,
+		]);
+
+		$membership = M_Membership::create([
+			'user_id'              => $member->id,
+			'plan_id'              => $plan->id,
+			'm_name'               => $plan->pl_name,
+			'm_type'               => $plan->pl_type,
+			'm_remaining_duration' => 30,
+			'm_status'             => 'completed',
+			'created_by'           => $admin->id,
+		]);
+
+		M_GymReview::create([
+			'gym_id'         => $activeGym->id,
+			'membership_id'  => $membership->id,
+			'gr_rating'      => 5,
+			'gr_review'      => 'Alat lengkap dan bersih sekali!',
+			'gr_is_approved' => true,
+			'created_by'     => $member->id,
+		]);
+
+		M_GymReview::create([
+			'gym_id'         => $activeGym->id,
+			'membership_id'  => $membership->id,
+			'gr_rating'      => 1,
+			'gr_review'      => 'Review spam belum disetujui',
+			'gr_is_approved' => false,
+			'created_by'     => $member->id,
+		]);
+
+		$response = $this->get('/');
+		$response->assertOk();
+		$response->assertSee('Iron Peak Fitness');
+		$response->assertDontSee('Hidden Closed Gym');
+		$response->assertSee('Pro Monthly');
+		$response->assertSee('Alat lengkap dan bersih sekali!');
+		$response->assertDontSee('Review spam belum disetujui');
+		$response->assertSee('https://wa.me/6281234567890');
+
+		// Halaman login admin tetap bisa diakses di /login
+		$this->get('/login')->assertOk();
+	}
+
+	public function test_profit_transaction_auto_generation_and_notification_web_and_api_flows(): void
+	{
+		Storage::fake('public');
+
+		$admin = M_User::where('email', 'applicator@example.com')->firstOrFail();
+		$customerRoleId = M_Role::where('r_level', 4)->value('id');
+		$provinceId = DB::table('tbl_provincies')->value('id');
+		$cityId = DB::table('tbl_cities')->value('id');
+
+		$customer = M_User::create([
+			'role_id'  => $customerRoleId,
+			'name'     => 'Siti Member',
+			'username' => 'sitimember',
+			'email'    => 'siti@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$gym = M_Gym::create([
+			'province_id' => $provinceId,
+			'city_id'     => $cityId,
+			'g_name'      => 'Titan Gym',
+			'g_is_active' => true,
+			'g_is_open'   => true,
+			'created_by'  => $admin->id,
+		]);
+
+		$plan = M_Plan::create([
+			'pl_name'           => 'Gold 1 Bulan',
+			'pl_type'           => 'duration',
+			'pl_description'    => 'Paket Gold',
+			'pl_duration_month' => 1,
+			'pl_price'          => 200000,
+			'pl_is_active'      => true,
+			'created_by'        => $admin->id,
+		]);
+
+		$pm = M_PaymentMethod::create([
+			'pm_name'        => 'Transfer Mandiri',
+			'pm_type'        => 'manual',
+			'pm_description' => 'Transfer manual',
+			'pm_is_active'   => true,
+			'created_by'     => $admin->id,
+		]);
+
+		$planGym = M_PlanGym::create([
+			'plan_id'      => $plan->id,
+			'gym_id'       => $gym->id,
+			'pg_is_active' => true,
+			'created_by'   => $admin->id,
+		]);
+
+		M_ProfitGym::create([
+			'plan_gym_id'       => $planGym->id,
+			'ps_app_percentage' => 20,
+			'ps_app_flat_fee'   => 5000,
+			'ps_gym_percentage' => 80,
+			'ps_gym_flat_fee'   => 0,
+			'ps_is_active'      => true,
+			'ps_daily_limit'    => 1,
+			'ps_weekly_limit'   => 5,
+			'ps_credit_limit'   => 0,
+			'created_by'        => $admin->id,
+		]);
+
+		// Customer buat membership via API
+		Sanctum::actingAs($customer);
+		$storeRes = $this->postJson('/api/membership/store', [
+			'plan_id'           => $plan->id,
+			'payment_method_id' => $pm->id,
+		])->assertCreated();
+
+		$membershipId = $storeRes->json('data.membership_id');
+		$payment = M_MembershipPayment::where('membership_id', $membershipId)->firstOrFail();
+
+		// Admin confirm via API -> otomatis buat ProfitTransaction & Notification payment
+		Sanctum::actingAs($admin);
+		$this->putJson('/api/membership_payment/confirm/' . Crypt::encrypt($payment->id), [
+			'mp_status' => 'completed',
+		])->assertOk();
+
+		// 20% dari 200.000 + 5.000 = 45.000 (app); 80% dari 200.000 = 160.000 (gym); total = 205.000
+		$this->assertDatabaseHas('tbl_profit_transactions', [
+			'gym_id'                => $gym->id,
+			'membership_payment_id' => $payment->id,
+			'pt_app_amount'         => 45000,
+			'pt_gym_amount'         => 160000,
+			'pt_total_amount'       => 205000,
+			'pt_status'             => 'pending',
+		]);
+
+		$ptId = DB::table('tbl_profit_transactions')->where('membership_payment_id', $payment->id)->value('id');
+
+		// Re-confirm tidak menggandakan profit transaction (idempotent)
+		$this->putJson('/api/membership_payment/confirm/' . Crypt::encrypt($payment->id), [
+			'mp_status' => 'completed',
+		])->assertOk();
+		$this->assertEquals(1, DB::table('tbl_profit_transactions')->where('membership_payment_id', $payment->id)->count());
+
+		// Login Web sebagai Admin untuk akses halaman Profit Transaction & Notification
+		auth()->shouldUse('web');
+		$this->postJson('/auth/login', [
+			'email'    => 'applicator@example.com',
+			'password' => 'password123',
+		])->assertOk()->assertJsonPath('status', true);
+
+		$this->get('/profit_transaction')->assertOk();
+		$this->putJson('/profit_transaction/confirm/' . $ptId, [
+			'pt_status'  => 'completed',
+			'pt_remarks' => 'Settled via transfer bank',
+		])->assertOk()->assertJsonPath('status', true);
+
+		$this->assertDatabaseHas('tbl_profit_transactions', [
+			'id'        => $ptId,
+			'pt_status' => 'completed',
+		]);
+
+		// Admin buka halaman Notification & kirim broadcast ke semua customer aktif
+		$this->get('/notification')->assertOk();
+		$this->postJson('/notification/store', [
+			'target_mode' => 'broadcast',
+			'nt_type'     => 'system',
+			'nt_title'    => 'Promo Akhir Tahun',
+			'nt_message'  => 'Diskon perpanjangan 20% minggu ini!',
+		])->assertOk()->assertJsonPath('status', true);
+
+		// Customer cek API notifikasi -> ada 2 unread (payment confirm + broadcast)
+		Sanctum::actingAs($customer);
+		$notifRes = $this->getJson('/api/notification')
+			->assertOk()
+			->assertJsonPath('status', true)
+			->assertJsonPath('unread_count', 2);
+
+		$firstNotifId = $notifRes->json('data.0.id');
+
+		// Tandai 1 terbaca -> unread tersisa 1
+		$this->postJson('/api/notification/read/' . $firstNotifId)
+			->assertOk()
+			->assertJsonPath('status', true);
+
+		$this->getJson('/api/notification')
+			->assertOk()
+			->assertJsonPath('unread_count', 1);
+
+		// Tandai semua terbaca -> unread jadi 0
+		$this->postJson('/api/notification/readAll')
+			->assertOk()
+			->assertJsonPath('status', true);
+
+		$this->getJson('/api/notification')
+			->assertOk()
+			->assertJsonPath('unread_count', 0);
+	}
+}
