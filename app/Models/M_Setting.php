@@ -26,6 +26,8 @@ class M_Setting extends Model
 		'st_description',
 		'st_logo',
 		'st_firebase_key',
+		'st_playstore_url',
+		'st_appstore_url',
 		'created_by',
 		'updated_by',
 	];

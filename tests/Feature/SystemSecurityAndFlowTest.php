@@ -13,6 +13,7 @@ use App\Models\M_ProfitGym;
 use App\Models\M_Role;
 use App\Models\M_User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -748,5 +749,183 @@ class SystemSecurityAndFlowTest extends TestCase
 		$this->get('/report/print?tab=profit')
 			->assertOk()
 			->assertSee('Titan Gym Central');
+	}
+
+	public function test_tahap2_profile_update_password_change_scheduler_lifecycle_and_setting_uploads(): void
+	{
+		Storage::fake('public');
+
+		$admin = M_User::where('email', 'applicator@example.com')->firstOrFail();
+		$customerRoleId = M_Role::where('r_level', 4)->value('id');
+
+		// 1. Login Web sebagai Admin
+		auth()->shouldUse('web');
+		$this->postJson('/auth/login', [
+			'email'    => 'applicator@example.com',
+			'password' => 'password123',
+		])->assertOk()->assertJsonPath('status', true);
+
+		// 2. Uji Edit Profile & Upload Foto + Sinkronisasi Session
+		$this->get('/profile')
+			->assertOk()
+			->assertSee('Edit Profile')
+			->assertSee('Ganti Password');
+
+		$avatar = UploadedFile::fake()->image('admin-avatar.jpg', 200, 200);
+		$profileRes = $this->post('/profile/update', [
+			'name'     => 'Super Admin Updated',
+			'username' => $admin->username,
+			'email'    => $admin->email,
+			'phone'    => '081122334455',
+			'address'  => 'Jl. Thamrin No. 99',
+			'photo'    => $avatar,
+		], ['Accept' => 'application/json']);
+
+		$profileRes->assertOk()->assertJsonPath('status', true);
+		$admin->refresh();
+		$this->assertEquals('Super Admin Updated', $admin->name);
+		$this->assertEquals('081122334455', $admin->phone);
+		$this->assertNotNull($admin->photo);
+		Storage::disk('public')->assertExists($admin->photo);
+		$this->assertEquals('Super Admin Updated', session('user')->name);
+
+		// 3. Uji Ganti Password (salah password lama -> 422, benar -> 200)
+		$this->postJson('/profile/changePassword', [
+			'current_password'          => 'wrongpassword',
+			'new_password'              => 'NewSecret123!',
+			'new_password_confirmation' => 'NewSecret123!',
+		])->assertStatus(422)->assertJsonPath('status', false);
+
+		$this->postJson('/profile/changePassword', [
+			'current_password'          => 'password123',
+			'new_password'              => 'NewSecret123!',
+			'new_password_confirmation' => 'NewSecret123!',
+		])->assertOk()->assertJsonPath('status', true);
+
+		$admin->refresh();
+		$this->assertTrue(Hash::check('NewSecret123!', $admin->password));
+
+		// 4. Uji Scheduler Auto-Expire Membership & Reminder H-7 / H-3 (Idempoten)
+		$customer = M_User::create([
+			'role_id'  => $customerRoleId,
+			'name'     => 'Rudi Scheduler',
+			'username' => 'rudisched',
+			'email'    => 'rudi@example.com',
+			'password' => Hash::make('Password1!'),
+			'status'   => 1,
+		]);
+
+		$plan = M_Plan::create([
+			'pl_name'           => 'Monthly Flex',
+			'pl_type'           => 'duration',
+			'pl_duration_month' => 1,
+			'pl_price'          => 300000,
+			'pl_is_active'      => true,
+			'created_by'        => $admin->id,
+		]);
+
+		$overdue = M_Membership::create([
+			'user_id'              => $customer->id,
+			'plan_id'              => $plan->id,
+			'm_name'               => 'Paket Lewat Masa',
+			'm_type'               => 'duration',
+			'm_remaining_duration' => 5,
+			'm_start_date'         => now()->subDays(31)->toDateString(),
+			'm_end_date'           => now()->subDay()->toDateString(),
+			'm_status'             => 'completed',
+			'created_by'           => $admin->id,
+		]);
+
+		$h7 = M_Membership::create([
+			'user_id'              => $customer->id,
+			'plan_id'              => $plan->id,
+			'm_name'               => 'Paket H-7',
+			'm_type'               => 'duration',
+			'm_remaining_duration' => 7,
+			'm_start_date'         => now()->subDays(23)->toDateString(),
+			'm_end_date'           => now()->addDays(7)->toDateString(),
+			'm_status'             => 'completed',
+			'created_by'           => $admin->id,
+		]);
+
+		$h3 = M_Membership::create([
+			'user_id'              => $customer->id,
+			'plan_id'              => $plan->id,
+			'm_name'               => 'Paket H-3',
+			'm_type'               => 'duration',
+			'm_remaining_duration' => 3,
+			'm_start_date'         => now()->subDays(27)->toDateString(),
+			'm_end_date'           => now()->addDays(3)->toDateString(),
+			'm_status'             => 'completed',
+			'created_by'           => $admin->id,
+		]);
+
+		// Jalankan command 2x untuk memastikan idempotensi reminder
+		$this->artisan('membership:process-lifecycle')->assertExitCode(0);
+		$this->artisan('membership:process-lifecycle')->assertExitCode(0);
+
+		$overdue->refresh();
+		$h7->refresh();
+		$h3->refresh();
+
+		$this->assertEquals('failed', $overdue->m_status);
+		$this->assertEquals(0, (int) $overdue->m_remaining_duration);
+		$this->assertEquals('completed', $h7->m_status);
+		$this->assertEquals('completed', $h3->m_status);
+
+		$notifCount = DB::table('tbl_notifications')
+			->where('user_id', $customer->id)
+			->where('nt_type', 'membership')
+			->count();
+		$this->assertEquals(3, $notifCount);
+
+		// 5. Uji Setting -> System (Logo, Favicon, Firebase Key, Store URLs) & Koneksi Landing Page
+		$this->get('/setting')
+			->assertOk()
+			->assertSee('Google Play URL')
+			->assertSee('App Store URL')
+			->assertSee('Firebase Key');
+
+		$logoFile = UploadedFile::fake()->image('brand-logo.png', 160, 60);
+		$faviconFile = UploadedFile::fake()->image('brand-favicon.png', 32, 32);
+
+		$settingRes = $this->post('/setting/update/1', [
+			'_method'          => 'PUT',
+			'st_name'          => 'GMA Pro Gym',
+			'st_phone'         => '081234567890',
+			'st_email'         => 'hello@gmapro.id',
+			'st_website'       => 'https://gmapro.id',
+			'st_address'       => 'Jakarta Selatan',
+			'st_description'   => 'Akses multi-gym terbaik',
+			'st_firebase_key'  => 'SECRET-FCM-SERVER-KEY-XYZ',
+			'st_playstore_url' => 'https://play.google.com/store/apps/details?id=com.gma.app',
+			'st_appstore_url'  => 'https://apps.apple.com/app/id123456789',
+			'st_logo'          => $logoFile,
+			'st_favicon'       => $faviconFile,
+		], ['Accept' => 'application/json']);
+
+		$settingRes->assertOk()->assertJsonPath('status', true);
+
+		$setting = DB::table('tbl_settings')->where('id', 1)->first();
+		$this->assertEquals('GMA Pro Gym', $setting->st_name);
+		$this->assertEquals('https://play.google.com/store/apps/details?id=com.gma.app', $setting->st_playstore_url);
+		$this->assertEquals('https://apps.apple.com/app/id123456789', $setting->st_appstore_url);
+		$this->assertNotNull($setting->st_logo);
+		$this->assertNotNull($setting->st_favicon);
+		Storage::disk('public')->assertExists($setting->st_logo);
+		Storage::disk('public')->assertExists($setting->st_favicon);
+
+		// Pastikan Firebase key di-redact di audit log
+		$latestAudit = DB::table('tbl_audit_logs')->where('al_description', 'Setting Data')->orderByDesc('id')->first();
+		$this->assertNotNull($latestAudit);
+		$this->assertStringNotContainsString('SECRET-FCM-SERVER-KEY-XYZ', $latestAudit->al_data);
+		$this->assertStringContainsString('[REDACTED]', $latestAudit->al_data);
+
+		// Pastikan Landing Page menampilkan link Play Store, App Store, dan Logo baru
+		$this->get('/')
+			->assertOk()
+			->assertSee('https://play.google.com/store/apps/details?id=com.gma.app')
+			->assertSee('https://apps.apple.com/app/id123456789')
+			->assertSee($setting->st_logo);
 	}
 }

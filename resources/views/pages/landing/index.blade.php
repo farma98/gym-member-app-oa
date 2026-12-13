@@ -6,6 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $brand->name }} — Akses Multi-Gym Dalam Satu Membership</title>
     <meta name="description" content="{{ $brand->description }}">
+    @if (!empty($brand->favicon_url))
+        <link rel="icon" href="{{ $brand->favicon_url }}">
+    @else
+        <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}">
+    @endif
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +25,11 @@
     <header class="navbar">
         <div class="container navbar-inner">
             <a href="{{ route('landing') }}" class="brand-logo">
-                <span class="brand-badge"><i class="bx bx-dumbbell"></i></span>
+                @if (!empty($brand->logo_url))
+                    <img src="{{ $brand->logo_url }}" alt="{{ $brand->name }}" style="height:34px; width:auto; border-radius:8px; object-fit:contain;">
+                @else
+                    <span class="brand-badge"><i class="bx bx-dumbbell"></i></span>
+                @endif
                 <span>{{ $brand->name }}</span>
             </a>
 
@@ -546,17 +555,17 @@
                     </p>
 
                     <div class="store-buttons">
-                        <a href="{{ $waConsultUrl }}" target="_blank" rel="noopener" class="store-btn">
+                        <a href="{{ $brand->playstore_url ?: $waConsultUrl }}" target="_blank" rel="noopener" class="store-btn">
                             <i class="bx bxl-play-store"></i>
                             <div>
-                                <span class="store-btn-sub">Segera / Dapatkan di</span>
+                                <span class="store-btn-sub">{{ $brand->playstore_url ? 'Dapatkan di' : 'Segera / Dapatkan di' }}</span>
                                 <span class="store-btn-title">Google Play</span>
                             </div>
                         </a>
-                        <a href="{{ $waConsultUrl }}" target="_blank" rel="noopener" class="store-btn">
+                        <a href="{{ $brand->appstore_url ?: $waConsultUrl }}" target="_blank" rel="noopener" class="store-btn">
                             <i class="bx bxl-apple"></i>
                             <div>
-                                <span class="store-btn-sub">Segera / Dapatkan di</span>
+                                <span class="store-btn-sub">{{ $brand->appstore_url ? 'Dapatkan di' : 'Segera / Dapatkan di' }}</span>
                                 <span class="store-btn-title">App Store</span>
                             </div>
                         </a>
@@ -585,7 +594,11 @@
             <div class="footer-grid">
                 <div>
                     <a href="{{ route('landing') }}" class="brand-logo" style="margin-bottom:14px;">
-                        <span class="brand-badge"><i class="bx bx-dumbbell"></i></span>
+                        @if (!empty($brand->logo_url))
+                            <img src="{{ $brand->logo_url }}" alt="{{ $brand->name }}" style="height:34px; width:auto; border-radius:8px; object-fit:contain;">
+                        @else
+                            <span class="brand-badge"><i class="bx bx-dumbbell"></i></span>
+                        @endif
                         <span>{{ $brand->name }}</span>
                     </a>
                     <p>{{ $brand->description }}</p>

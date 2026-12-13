@@ -13,13 +13,25 @@ class C_Landing
 		// 1. Setting sistem (identitas brand & kontak WA)
 		$setting = M_Setting::where('id', 1)->first();
 
+		$logoUrl = (!empty($setting?->st_logo) && Storage::disk('public')->exists($setting->st_logo))
+			? asset('storage/' . $setting->st_logo)
+			: null;
+
+		$faviconUrl = (!empty($setting?->st_favicon) && Storage::disk('public')->exists($setting->st_favicon))
+			? asset('storage/' . $setting->st_favicon)
+			: null;
+
 		$brand = (object) [
-			'name'        => $setting->st_name ?? 'GMA — Gym Member App',
-			'phone'       => $setting->st_phone ?? '081234567890',
-			'email'       => $setting->st_email ?? 'support@gymmemberoa.local',
-			'address'     => $setting->st_address ?? 'Jakarta, Indonesia',
-			'website'     => $setting->st_website ?? url('/'),
-			'description' => $setting->st_description ?? 'Satu keanggotaan fleksibel untuk mengakses jaringan gym terbaik di kotamu dengan check-in QR Code cepat melalui aplikasi mobile.',
+			'name'          => $setting->st_name ?? 'GMA — Gym Member App',
+			'phone'         => $setting->st_phone ?? '081234567890',
+			'email'         => $setting->st_email ?? 'support@gymmemberoa.local',
+			'address'       => $setting->st_address ?? 'Jakarta, Indonesia',
+			'website'       => $setting->st_website ?? url('/'),
+			'description'   => $setting->st_description ?? 'Satu keanggotaan fleksibel untuk mengakses jaringan gym terbaik di kotamu dengan check-in QR Code cepat melalui aplikasi mobile.',
+			'logo_url'      => $logoUrl,
+			'favicon_url'   => $faviconUrl,
+			'playstore_url' => !empty($setting?->st_playstore_url) ? $setting->st_playstore_url : null,
+			'appstore_url'  => !empty($setting?->st_appstore_url) ? $setting->st_appstore_url : null,
 		];
 
 		$whatsappNumber = $this->normalizeWhatsappNumber($brand->phone);

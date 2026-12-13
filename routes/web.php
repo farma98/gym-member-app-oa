@@ -271,7 +271,7 @@ Route::group(
 
 		Route::prefix('setting')->group(function () {
 			Route::get('/', [C_Setting::class, 'index'])->name('setting');
-			Route::put('/update/{id}', [C_Setting::class, 'update'])->name('setting.update');
+			Route::match(['put', 'post'], '/update/{id}', [C_Setting::class, 'update'])->name('setting.update');
 		});
 
 		Route::prefix('audit_log')->group(function () {
@@ -285,6 +285,8 @@ Route::group(
 
 		Route::prefix('profile')->group(function () {
 			Route::get('/', [C_Profile::class, 'index'])->name('profile');
+			Route::post('/update', [C_Profile::class, 'updateProfile'])->name('profile.update');
+			Route::post('/changePassword', [C_Profile::class, 'changePassword'])->name('profile.changePassword');
 			Route::get('/historyMembership', [C_Profile::class, 'historyMembership'])->name('profile.historyMembership');
 		});
 	}

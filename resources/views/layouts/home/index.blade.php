@@ -14,7 +14,7 @@
     <meta name="description" content="" />
 
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}" />
+    <link rel="icon" href="{{ !empty($appSetting?->st_favicon) ? asset('storage/' . $appSetting->st_favicon) : asset('assets/img/favicon/favicon.ico') }}" />
 
     @include('layouts.home.css')
 </head>

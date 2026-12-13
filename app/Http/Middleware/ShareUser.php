@@ -29,6 +29,8 @@ class ShareUser
 			'total'            => 0,
 		];
 
+		$appSetting = null;
+
 		if ($user) {
 			try {
 				$pendingPayments = DB::table('tbl_membership_payments')
@@ -47,12 +49,15 @@ class ShareUser
 					'pending_profits'  => $pendingProfits,
 					'total'            => $pendingPayments + $pendingReviews + $pendingProfits,
 				];
+
+				$appSetting = DB::table('tbl_settings')->where('id', 1)->first();
 			} catch (\Throwable $e) {
 				// Abaikan jika tabel belum dimigrasi pada kondisi setup awal
 			}
 		}
 
 		View::share('navbarAlerts', $navbarAlerts);
+		View::share('appSetting', $appSetting);
 
 		$request->attributes->set('user', $user);
 
