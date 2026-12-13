@@ -25,6 +25,7 @@ class S_Menu extends Seeder
 			['name' => 'Attendance', 'link' => 'gym_attandence'],
 			['name' => 'Gym Review', 'link' => 'gym_review'],
 			['name' => 'Notification', 'link' => 'gym_notification'],
+			['name' => 'Report', 'link' => 'gym_report'],
 			['name' => 'Province', 'link' => 'md_province'],
 			['name' => 'City', 'link' => 'md_city'],
 			['name' => 'Gym Area', 'link' => 'md_gym_area'],

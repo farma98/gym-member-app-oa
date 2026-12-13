@@ -20,6 +20,7 @@ use App\Http\Controllers\Web\C_Profile;
 use App\Http\Controllers\Web\C_ProfitGym;
 use App\Http\Controllers\Web\C_ProfitTransaction;
 use App\Http\Controllers\Web\C_Province;
+use App\Http\Controllers\Web\C_Report;
 use App\Http\Controllers\Web\C_Role;
 use App\Http\Controllers\Web\C_Setting;
 use App\Http\Controllers\Web\C_User;
@@ -108,11 +109,18 @@ Route::group(
 		Route::prefix('attandence')->group(function () {
 			Route::get('/', [C_Attandence::class, 'index'])->name('attandence');
 			Route::post('/store', [C_Attandence::class, 'store'])->name('attandence.store');
+			Route::post('/scanVerify', [C_Attandence::class, 'scanVerify'])->name('attandence.scanVerify');
 			Route::get('/edit/{id}', [C_Attandence::class, 'edit'])->name('attandence.edit');
 			Route::put('/update/{id}', [C_Attandence::class, 'update'])->name('attandence.update');
 			Route::get('/show/{id}', [C_Attandence::class, 'show'])->name('attandence.show');
 			Route::post('/checkout/{id}', [C_Attandence::class, 'checkout'])->name('attandence.checkout');
 			Route::delete('/destroy/{id}', [C_Attandence::class, 'destroy'])->name('attandence.destroy');
+		});
+
+		Route::prefix('report')->group(function () {
+			Route::get('/', [C_Report::class, 'index'])->name('report');
+			Route::get('/export', [C_Report::class, 'export'])->name('report.export');
+			Route::get('/print', [C_Report::class, 'print'])->name('report.print');
 		});
 
 		Route::prefix('gym_review')->group(function () {

@@ -99,6 +99,14 @@
                 </a>
             </li>
         @endif
+        @if (isAllowedAccess('gym_report', 'a_read'))
+            <li class="menu-item {{ $page == 'report' ? 'active' : '' }}">
+                <a href="{{ route('report') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-file"></i>
+                    <div data-i18n="Report">Report <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                </a>
+            </li>
+        @endif
 
         @if (isAllowedAccess('md_province', 'a_read') || isAllowedAccess('md_city', 'a_read'))
             <li class="menu-header small text-uppercase"><span class="menu-header-text">Master Data</span></li>
