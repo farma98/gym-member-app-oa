@@ -1,0 +1,239 @@
+<?php
+
+namespace App\Http\Controllers\Web;
+
+use App\Models\M_Setting;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+class C_Landing
+{
+	public function index()
+	{
+		// 1. Setting sistem (identitas brand & kontak WA)
+		$setting = M_Setting::where('id', 1)->first();
+
+		$brand = (object) [
+			'name'        => $setting->st_name ?? 'GMA — Gym Member App',
+			'phone'       => $setting->st_phone ?? '081234567890',
+			'email'       => $setting->st_email ?? 'support@gymmemberoa.local',
+			'address'     => $setting->st_address ?? 'Jakarta, Indonesia',
+			'website'     => $setting->st_website ?? url('/'),
+			'description' => $setting->st_description ?? 'Satu keanggotaan fleksibel untuk mengakses jaringan gym terbaik di kotamu dengan check-in QR Code cepat melalui aplikasi mobile.',
+		];
+
+		$whatsappNumber = $this->normalizeWhatsappNumber($brand->phone);
+		$waConsultUrl = 'https://wa.me/' . $whatsappNumber . '?text=' . rawurlencode(
+			"Halo Admin {$brand->name}, saya ingin konsultasi mengenai paket membership gym."
+		);
+
+		// 2. Statistik Live
+		$totalGyms = DB::table('tbl_gyms')->where('g_is_active', 1)->count();
+		$totalPlans = DB::table('tbl_plans')->where('pl_is_active', 1)->count();
+		$totalMembers = DB::table('tbl_memberships')->where('m_status', 'completed')->count();
+		$reviewAgg = DB::table('tbl_gym_reviews')
+			->where('gr_is_approved', 1)
+			->selectRaw('COUNT(*) as total_reviews, COALESCE(AVG(gr_rating), 0) as avg_rating')
+			->first();
+
+		$stats = [
+			'total_gyms'    => $totalGyms,
+			'total_plans'   => $totalPlans,
+			'total_members' => $totalMembers,
+			'total_reviews' => (int) ($reviewAgg->total_reviews ?? 0),
+			'avg_rating'    => ($reviewAgg && $reviewAgg->total_reviews > 0)
+				? number_format((float) $reviewAgg->avg_rating, 1)
+				: '5.0',
+		];
+
+		// 3. Daftar Gym Rekanan Aktif + Rating Disetujui
+		$gyms = DB::table('tbl_gyms as g')
+			->select(
+				'g.id',
+				'g.g_name',
+				'g.g_address',
+				'g.g_phone',
+				'g.g_opening_time',
+				'g.g_closing_time',
+				'g.g_photo',
+				'g.g_description',
+				'g.g_is_open',
+				'p.p_name as province',
+				'c.c_name as city',
+				DB::raw('COALESCE(AVG(gr.gr_rating), 0) as avg_rating'),
+				DB::raw('COUNT(DISTINCT gr.id) as total_reviews')
+			)
+			->leftJoin('tbl_provincies as p', 'g.province_id', '=', 'p.id')
+			->leftJoin('tbl_cities as c', 'g.city_id', '=', 'c.id')
+			->leftJoin('tbl_gym_reviews as gr', function ($join) {
+				$join->on('g.id', '=', 'gr.gym_id')
+					->where('gr.gr_is_approved', 1);
+			})
+			->where('g.g_is_active', 1)
+			->groupBy(
+				'g.id',
+				'g.g_name',
+				'g.g_address',
+				'g.g_phone',
+				'g.g_opening_time',
+				'g.g_closing_time',
+				'g.g_photo',
+				'g.g_description',
+				'g.g_is_open',
+				'p.p_name',
+				'c.c_name'
+			)
+			->orderByDesc('avg_rating')
+			->orderByDesc('g.id')
+			->limit(12)
+			->get()
+			->map(function ($gym) {
+				$photoUrl = null;
+				if (!empty($gym->g_photo) && Storage::disk('public')->exists($gym->g_photo)) {
+					$photoUrl = asset('storage/' . $gym->g_photo);
+				}
+
+				return [
+					'id'            => $gym->id,
+					'name'          => $gym->g_name,
+					'address'       => $gym->g_address ?: '-',
+					'phone'         => $gym->g_phone ?: '-',
+					'opening_time'  => $gym->g_opening_time ? substr($gym->g_opening_time, 0, 5) : '06:00',
+					'closing_time'  => $gym->g_closing_time ? substr($gym->g_closing_time, 0, 5) : '22:00',
+					'photo_url'     => $photoUrl,
+					'description'   => $gym->g_description ?: 'Fasilitas gym modern dan nyaman untuk mendukung target kebugaran Anda.',
+					'is_open'       => (bool) $gym->g_is_open,
+					'province'      => $gym->province ?: 'Indonesia',
+					'city'          => $gym->city ?: 'Umum',
+					'avg_rating'    => number_format((float) $gym->avg_rating, 1),
+					'total_reviews' => (int) $gym->total_reviews,
+				];
+			})
+			->values();
+
+		$cities = $gyms->pluck('city')->filter()->unique()->values();
+
+		// 4. Daftar Paket Membership Aktif + Jumlah Gym Rekanan
+		$mostPopularPlanId = DB::table('tbl_memberships')
+			->select('plan_id', DB::raw('COUNT(*) as total'))
+			->where('m_status', 'completed')
+			->groupBy('plan_id')
+			->orderByDesc('total')
+			->value('plan_id');
+
+		$planGymMap = DB::table('tbl_plan_gyms as pg')
+			->join('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
+			->where('pg.pg_is_active', 1)
+			->where('g.g_is_active', 1)
+			->select('pg.plan_id', 'g.g_name')
+			->get()
+			->groupBy('plan_id');
+
+		$rawPlans = DB::table('tbl_plans')
+			->where('pl_is_active', 1)
+			->orderBy('pl_price', 'asc')
+			->get();
+
+		if (!$mostPopularPlanId && $rawPlans->count() > 0) {
+			$middleIndex = (int) floor($rawPlans->count() / 2);
+			$mostPopularPlanId = $rawPlans[$middleIndex]->id ?? null;
+		}
+
+		$plans = $rawPlans->map(function ($plan) use ($planGymMap, $mostPopularPlanId, $whatsappNumber, $brand) {
+			$linkedGyms = $planGymMap->get($plan->id, collect());
+			$priceFormatted = formatRupiah($plan->pl_price);
+			$typeLabel = $plan->pl_type === 'credit' ? 'Paket Credit' : 'Paket Duration';
+
+			$waText = "Halo Admin {$brand->name}, saya tertarik dengan paket *{$plan->pl_name}* ({$typeLabel} - {$priceFormatted}). Mohon info cara daftarnya.";
+
+			return [
+				'id'             => $plan->id,
+				'name'           => $plan->pl_name,
+				'type'           => $plan->pl_type,
+				'description'    => $plan->pl_description ?: 'Akses fleksibel ke berbagai gym rekanan pilihan dengan verifikasi QR Code.',
+				'credit_amount'  => (int) ($plan->pl_credit_amount ?? 0),
+				'duration_month' => (int) ($plan->pl_duration_month ?? 0),
+				'valid_day'      => (int) ($plan->pl_valid_day ?? 0),
+				'price'          => (int) $plan->pl_price,
+				'price_label'    => $priceFormatted,
+				'gym_count'      => $linkedGyms->count(),
+				'gym_names'      => $linkedGyms->pluck('g_name')->take(4)->values()->all(),
+				'is_popular'     => (int) $plan->id === (int) $mostPopularPlanId,
+				'wa_link'        => 'https://wa.me/' . $whatsappNumber . '?text=' . rawurlencode($waText),
+			];
+		})->values();
+
+		// 5. Testimoni Member (Review Disetujui Admin)
+		$reviews = DB::table('tbl_gym_reviews as gr')
+			->join('tbl_gyms as g', 'gr.gym_id', '=', 'g.id')
+			->join('tbl_memberships as m', 'gr.membership_id', '=', 'm.id')
+			->join('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->where('gr.gr_is_approved', 1)
+			->select(
+				'gr.id',
+				'gr.gr_rating',
+				'gr.gr_review',
+				'gr.created_at',
+				'g.g_name as gym_name',
+				'u.name as member_name',
+				'm.m_name as plan_name'
+			)
+			->orderByDesc('gr.id')
+			->limit(6)
+			->get();
+
+		// 6. FAQ
+		$faqs = [
+			[
+				'q' => 'Apa perbedaan paket Duration dan paket Credit?',
+				'a' => 'Paket Duration memberi akses latihan selama periode bulan tertentu (misal 1–12 bulan) dengan batas kunjungan harian/mingguan di tiap gym rekanan. Paket Credit memberi saldo poin kredit dengan masa berlaku tertentu yang terpotong setiap kali Anda check-in sesuai bobot kredit masing-masing gym.',
+			],
+			[
+				'q' => 'Bagaimana cara check-in di gym rekanan?',
+				'a' => 'Setelah pembayaran dikonfirmasi admin, QR Code membership aktif langsung muncul di aplikasi mobile GMA. Saat tiba di lokasi gym, cukup tunjukkan atau scan QR Code untuk check-in, lalu lakukan check-out setelah selesai latihan.',
+			],
+			[
+				'q' => 'Apakah 1 akun bisa digunakan di lebih dari 1 lokasi gym?',
+				'a' => 'Ya! Setiap paket terhubung dengan beberapa gym rekanan sesuai cakupan paketnya. Anda bebas berpindah lokasi latihan selama gym tersebut terdaftar dalam paket aktif Anda dan masih dalam batas kunjungan.',
+			],
+			[
+				'q' => 'Bagaimana proses aktivasi setelah saya mendaftar di aplikasi?',
+				'a' => 'Daftar akun di aplikasi mobile GMA, verifikasi kode OTP 6 digit yang dikirim ke email Anda, pilih paket yang diinginkan, unggah bukti pembayaran (atau hubungi admin via WhatsApp), dan membership langsung aktif setelah dikonfirmasi.',
+			],
+			[
+				'q' => 'Apakah pemilik gym bisa bergabung menjadi mitra rekanan?',
+				'a' => 'Tentu! Hubungi tim kami melalui tombol Konsultasi WhatsApp untuk informasi kemitraan, skema bagi hasil yang transparan, dan pengelolaan staf gym di platform GMA.',
+			],
+		];
+
+		return view('pages.landing.index', compact(
+			'brand',
+			'waConsultUrl',
+			'stats',
+			'gyms',
+			'cities',
+			'plans',
+			'reviews',
+			'faqs'
+		));
+	}
+
+	private function normalizeWhatsappNumber(?string $phone): string
+	{
+		$digits = preg_replace('/\D+/', '', (string) $phone);
+
+		if ($digits === '') {
+			return '6281234567890';
+		}
+
+		if (str_starts_with($digits, '0')) {
+			return '62' . substr($digits, 1);
+		}
+
+		if (str_starts_with($digits, '8')) {
+			return '62' . $digits;
+		}
+
+		return $digits;
+	}
+}
