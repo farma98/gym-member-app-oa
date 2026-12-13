@@ -107,7 +107,38 @@ class M_Membership extends Model
 	public function getDetailDataById($id)
 	{
 		return DB::table('tbl_memberships as m')
-			->select('m.id', 'm.user_id', 'mp.payment_method_id', 'm.m_start_date', 'm.m_end_date', 'm.m_remaining_credit', 'm_status', 'u.name', 'm.m_name', 'm.m_type', 'm.m_remaining_credit', 'm.m_remaining_duration', 'm.m_valid_day', 'pl.pl_price', 'pm.pm_name', 'm.plan_id', 'u.photo', 'u.username', 'u.email', 'u.phone', 'p.p_name', 'c.c_name', 'u.gender', 'u.address', 'u.birth_date')
+			->select(
+				'm.id',
+				'm.user_id',
+				'm.plan_id',
+				'm.m_start_date',
+				'm.m_end_date',
+				'm.m_name',
+				'm.m_type',
+				'm.m_remaining_credit',
+				'm.m_remaining_duration',
+				'm.m_valid_day',
+				'm.m_status',
+				'm.created_at',
+				'mp.payment_method_id',
+				'mp.mp_name',
+				'mp.mp_amount',
+				'mp.mp_status',
+				'pl.pl_name',
+				'pl.pl_type',
+				'pl.pl_price',
+				'pm.pm_name',
+				'u.name',
+				'u.photo',
+				'u.username',
+				'u.email',
+				'u.phone',
+				'p.p_name',
+				'c.c_name',
+				'u.gender',
+				'u.address',
+				'u.birth_date'
+			)
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
 			->leftJoin('tbl_provincies as p', 'u.province_id', '=', 'p.id')
 			->leftJoin('tbl_cities as c', 'u.city_id', '=', 'c.id')
@@ -123,10 +154,10 @@ class M_Membership extends Model
 		return DB::table('tbl_memberships')
 			->leftJoin('tbl_users', 'tbl_memberships.user_id', '=', 'tbl_users.id')
 			->leftJoin('tbl_plans', 'tbl_memberships.plan_id', '=', 'tbl_plans.id')
-			->select('tbl_users.id', 'tbl_users.name as text', 'tbl_plans.pl_name', 'tbl_plans.pl_type as type')
-			->where('name', 'LIKE', '%' . $term . '%')
-			->where('m_status', 'completed')
-			->orderBy('name')
+			->select('tbl_memberships.id', 'tbl_users.name as text', 'tbl_plans.pl_name', 'tbl_plans.pl_type as type')
+			->where('tbl_users.name', 'LIKE', '%' . $term . '%')
+			->where('tbl_memberships.m_status', 'completed')
+			->orderBy('tbl_users.name')
 			->limit(20)
 			->get();
 	}

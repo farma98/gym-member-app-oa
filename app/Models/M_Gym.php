@@ -112,7 +112,7 @@ class M_Gym extends Model
 	 */
 	public function transactionProfits()
 	{
-		return $this->hasMany(M_ProfitGym::class, 'gym_id');
+		return $this->hasMany(M_ProfitTransaction::class, 'gym_id');
 	}
 
 	public function getAllData()
@@ -125,7 +125,7 @@ class M_Gym extends Model
 	public function getDetailDataById($id)
 	{
 		return DB::table('tbl_gyms as g')
-			->select('g.id', 'g.g_name', 'g.g_phone', 'g.g_email', 'g.g_address', 'g.g_website', 'g.g_opening_time', 'g.g_closing_time', 'g.province_id', 'g.city_id', 'g.g_latitude', 'g.g_longitude', 'g.g_is_active', 'p.p_name', 'c.c_name', 'g.g_opening_time', 'g.g_closing_time', 'g.g_photo')
+			->select('g.id', 'g.g_name', 'g.g_phone', 'g.g_email', 'g.g_address', 'g.g_website', 'g.g_description', 'g.g_opening_time', 'g.g_closing_time', 'g.province_id', 'g.city_id', 'g.g_latitude', 'g.g_longitude', 'g.g_is_active', 'p.p_name', 'c.c_name', 'g.g_photo')
 			->leftJoin('tbl_provincies as p', 'g.province_id', '=', 'p.id')
 			->leftJoin('tbl_cities as c', 'g.city_id', '=', 'c.id')
 			->where('g.id', $id)
@@ -145,16 +145,18 @@ class M_Gym extends Model
 				'g.g_description',
 				'p.p_name as province',
 				'c.c_name as city',
-				// ✅ Hitung average rating
 				DB::raw('COALESCE(AVG(gr.gr_rating), 0) as avg_rating'),
-				// ✅ Hitung total reviews
 				DB::raw('COUNT(gr.id) as total_reviews')
 			)
 			->join('tbl_provincies as p', 'g.province_id', '=', 'p.id')
 			->join('tbl_cities as c', 'g.city_id', '=', 'c.id')
-			// ✅ Left join review_gym agar gym tanpa review tetap muncul
-			->leftJoin('tbl_gym_reviews as gr', 'g.id', '=', 'gr.gym_id')
+			->leftJoin('tbl_gym_reviews as gr', function ($join) {
+				$join->on('g.id', '=', 'gr.gym_id')
+					->where('gr.gr_is_approved', 1);
+			})
+			->where('g.g_is_active', 1)
 			->groupBy('g.id', 'g.g_name', 'g.g_phone', 'g.g_opening_time', 'g.g_closing_time', 'g.g_photo', 'g.g_description', 'p.p_name', 'c.c_name')
+			->orderByDesc('avg_rating')
 			->orderBy('g.id', 'desc')
 			->get();
 	}
@@ -172,15 +174,16 @@ class M_Gym extends Model
 				'g.g_description',
 				'p.p_name as province',
 				'c.c_name as city',
-				// ✅ Hitung average rating
 				DB::raw('COALESCE(AVG(gr.gr_rating), 0) as avg_rating'),
-				// ✅ Hitung total reviews
 				DB::raw('COUNT(gr.id) as total_reviews')
 			)
 			->join('tbl_provincies as p', 'g.province_id', '=', 'p.id')
 			->join('tbl_cities as c', 'g.city_id', '=', 'c.id')
-			// ✅ Left join review_gym agar gym tanpa review tetap muncul
-			->leftJoin('tbl_gym_reviews as gr', 'g.id', '=', 'gr.gym_id')
+			->leftJoin('tbl_gym_reviews as gr', function ($join) {
+				$join->on('g.id', '=', 'gr.gym_id')
+					->where('gr.gr_is_approved', 1);
+			})
+			->where('g.g_is_active', 1)
 			->groupBy('g.id', 'g.g_name', 'g.g_phone', 'g.g_opening_time', 'g.g_closing_time', 'g.g_photo', 'g.g_description', 'p.p_name', 'c.c_name')
 			->orderBy('g.id', 'desc')
 			->get();
@@ -242,10 +245,12 @@ class M_Gym extends Model
 			)
 			->join('tbl_provincies as p', 'g.province_id', '=', 'p.id')
 			->join('tbl_cities as c', 'g.city_id', '=', 'c.id')
-			// ✅ Left join review_gym agar gym tanpa review tetap muncul
-			->leftJoin('tbl_gym_reviews as gr', 'g.id', '=', 'gr.gym_id')
-			// ✅ Left join attendance untuk hitung kunjungan
-			->leftJoin('tbl_attandences as att', 'g.id', '=', 'att.gym_id');
+			->leftJoin('tbl_gym_reviews as gr', function ($join) {
+				$join->on('g.id', '=', 'gr.gym_id')
+					->where('gr.gr_is_approved', 1);
+			})
+			->leftJoin('tbl_attandences as att', 'g.id', '=', 'att.gym_id')
+			->where('g.g_is_active', 1);
 
 		if (!empty($searchName)) {
 			$query->where('g_name', 'LIKE', '%' . $searchName . '%');

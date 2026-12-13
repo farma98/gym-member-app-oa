@@ -131,7 +131,9 @@ class C_Role
 				];
 			})->toArray();
 
-			DB::table('tbl_accesses')->insert($accessItemRole);
+			if (!empty($accessItemRole)) {
+				DB::table('tbl_accesses')->insert($accessItemRole);
+			}
 
 			DB::commit();
 			return response()->json([
@@ -208,6 +210,13 @@ class C_Role
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
 			abort(404);
+		}
+
+		if ((int) $id === 1) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Superadmin role cannot be deleted.',
+			], 403);
 		}
 
 		$data = M_Role::find($id);

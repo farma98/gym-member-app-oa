@@ -188,11 +188,11 @@ class C_Membership
 			$data = M_Membership::create([
 				'user_id' => $request->user_id,
 				'plan_id' => $request->plan_id,
-				'm_name' => $request->pl_name,
-				'm_type' => $request->pl_type,
-				'm_remaining_credit' => $plan->pl_type === 'credit' ? $plan->pl_credit_amount : 0,
-				'm_remaining_duration' => $plan->pl_type === 'duration' ? $plan->pl_duration_month * 30 : 0,
-				'm_valid_day' => $plan->pl_valid_day,
+				'm_name' => $plan->pl_name,
+				'm_type' => $plan->pl_type,
+				'm_remaining_credit' => $plan->pl_type === 'credit' ? ($plan->pl_credit_amount ?? 0) : 0,
+				'm_remaining_duration' => $plan->pl_type === 'duration' ? (($plan->pl_duration_month ?? 1) * 30) : 0,
+				'm_valid_day' => $plan->pl_valid_day ?? 0,
 				'm_status' => 'pending',
 				'created_by' => $request->user()->id,
 				'created_at' => Carbon::now(),
@@ -201,18 +201,19 @@ class C_Membership
 
 			saveLogActivity($request->user()->id, 'Add', 'Membership Data', "Add Membership:\n" . json_encode($data, JSON_PRETTY_PRINT));
 
-			$data = M_MembershipPayment::create([
+			$payment = M_MembershipPayment::create([
 				'membership_id' => $data->id,
 				'payment_method_id' => $request->payment_method_id,
 				'mp_amount' => $plan->pl_price,
 				'mp_status' => 'pending',
-				'mp_name' => $paymentMethod->pm_name,
+				'mp_name' => $plan->pl_name,
+				'mp_transaction_reference' => 'TRX-' . strtoupper(uniqid()),
 				'created_by' => $request->user()->id,
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
 
-			saveLogActivity($request->user()->id, 'Add', 'Membership Payment Data', "Add Membership Payment:\n" . json_encode($data, JSON_PRETTY_PRINT));
+			saveLogActivity($request->user()->id, 'Add', 'Membership Payment Data', "Add Membership Payment:\n" . json_encode($payment, JSON_PRETTY_PRINT));
 
 			DB::commit();
 			return response()->json([
@@ -350,32 +351,32 @@ class C_Membership
 					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
 			);
 
-			$payment = M_MembershipPayment::find($data->id);
+			$payment = M_MembershipPayment::where('membership_id', $data->id)->first();
 
-			// 🔥 take data before updating
-			$paymentBefore = $data->toArray();
+			if ($payment) {
+				$paymentBefore = $payment->toArray();
 
-			$payment->update([
-				'membership_id' => $data->id,
-				'payment_method_id' => $request->payment_method_id,
-				'mp_amount' => $plan->pl_price,
-				'mp_status' => 'pending',
-				'mp_name' => $paymentMethod->pm_name,
-				'updated_by' => $request->user()->id,
-				'updated_at' => Carbon::now(),
-			]);
+				$payment->update([
+					'membership_id' => $data->id,
+					'payment_method_id' => $request->payment_method_id,
+					'mp_amount' => $plan->pl_price,
+					'mp_status' => 'pending',
+					'mp_name' => $plan->pl_name,
+					'updated_by' => $request->user()->id,
+					'updated_at' => Carbon::now(),
+				]);
 
-			// 🔥 retrieve data after update
-			$paymentAfter = $data->fresh()->toArray();
+				$paymentAfter = $payment->fresh()->toArray();
 
-			saveLogActivity(
-				$request->user()->id,
-				'Update',
-				'Membership Payment Data',
-				"Update Membership Payment ID: {$id}\n" .
-					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
-					"After:\n" . json_encode($paymentAfter, JSON_PRETTY_PRINT)
-			);
+				saveLogActivity(
+					$request->user()->id,
+					'Update',
+					'Membership Payment Data',
+					"Update Membership Payment ID: {$payment->id}\n" .
+						"Before:\n" . json_encode($paymentBefore, JSON_PRETTY_PRINT) . "\n\n" .
+						"After:\n" . json_encode($paymentAfter, JSON_PRETTY_PRINT)
+				);
+			}
 
 			DB::commit();
 			return response()->json([
@@ -466,7 +467,7 @@ class C_Membership
 		}
 
 		$data = M_Membership::find($id);
-		$membershipPayment = DB::table('tbl_membership_payments')->where('membership_id', $id)->first();
+		$membershipPayments = M_MembershipPayment::where('membership_id', $id)->get();
 
 		if (!$data) {
 			return response()->json([
@@ -488,10 +489,13 @@ class C_Membership
 				"Delete Membership:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
 			);
 
-			// Delete Photo if exists
-			deleteSinglePhoto($data->mp_proof_image);
+			// Delete QR Code & payment proof photos if exist
+			deleteSinglePhoto($data->m_qrcode_path);
+			foreach ($membershipPayments as $payment) {
+				deleteSinglePhoto($payment->mp_proof_image);
+				$payment->delete();
+			}
 
-			$membershipPayment->delete();
 			$data->delete();
 
 			DB::commit();

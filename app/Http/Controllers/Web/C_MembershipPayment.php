@@ -60,6 +60,9 @@ class C_MembershipPayment
 					if ($row->m_qrcode_path && Storage::disk('public')->exists($row->m_qrcode_path)) {
 						$photoUrl = asset('storage/' . $row->m_qrcode_path);
 						return '<img src="' . $photoUrl . '" alt="Lihat QR Code" width="45" height="45" class="rounded-circle border" />';
+					} elseif ($row->m_qrcode_path && file_exists(public_path($row->m_qrcode_path))) {
+						$photoUrl = asset($row->m_qrcode_path);
+						return '<img src="' . $photoUrl . '" alt="Lihat QR Code" width="45" height="45" class="rounded-circle border" />';
 					} else {
 						return '-';
 					}
@@ -351,8 +354,8 @@ class C_MembershipPayment
 				'mp_status' => 'required|in:pending,failed,completed',
 			]);
 
-			$membership = M_Membership::findOrFail($id);
-			$membershipPayment = M_MembershipPayment::where('membership_id', $id)->first();
+			$membershipPayment = M_MembershipPayment::findOrFail($id);
+			$membership = M_Membership::with('plan')->findOrFail($membershipPayment->membership_id);
 
 			$membershipPayment->update([
 				'mp_status'  => $request->mp_status,
@@ -361,53 +364,62 @@ class C_MembershipPayment
 			]);
 
 			$m_status = match ($request->mp_status) {
-				'pending' => 'pending',
-				'failed' => 'failed',
+				'pending'   => 'pending',
+				'failed'    => 'failed',
 				'completed' => 'completed',
-				default => 'pending',
+				default     => 'pending',
 			};
 
-			$startDate = $m_status === 'completed' ? now() : null;
-			$endDate   = $m_status === 'completed' ? now()->addMonth() : null;
+			$startDate = null;
+			$endDate   = null;
+
+			if ($m_status === 'completed') {
+				$startDate = now();
+				if ($membership->m_type === 'duration') {
+					$months = (int) ($membership->plan->pl_duration_month ?? 1);
+					$endDate = $startDate->copy()->addMonths(max($months, 1));
+				} else {
+					$validDays = (int) ($membership->m_valid_day ?: ($membership->plan->pl_valid_day ?? 30));
+					$endDate = $startDate->copy()->addDays(max($validDays, 1));
+				}
+			}
 
 			$dataUpdate = [
-				'm_status'      => $m_status,
-				'm_start_date'  => $startDate,
-				'm_end_date'    => $endDate,
-				'updated_by'    => $request->user()->id,
-				'updated_at'    => now(),
+				'm_status'     => $m_status,
+				'm_start_date' => $startDate,
+				'm_end_date'   => $endDate,
+				'updated_by'   => $request->user()->id,
+				'updated_at'   => now(),
 			];
 
 			if ($m_status === 'completed') {
 				$token = $membership->m_token ?: Str::uuid()->toString();
 				$membership->m_token = $token;
 
-				$qrFolder = public_path('uploads/qrcode');
-				if (!file_exists($qrFolder)) {
-					mkdir($qrFolder, 0755, true);
-				}
-
-				$filename = 'member_' . $membership->id . '_' . Str::random(8) . '.png';
-				$fullPath = $qrFolder . '/' . $filename;
-				$relativePath = 'uploads/qrcode/' . $filename;
-
-				// ✅ Set opsi QR Code
+				// Set opsi QR Code
 				$options = new QROptions([
-					'version'      => 5,
-					'eccLevel'     => QRCode::ECC_H,
-					'scale'        => 6,
-					'outputType'   => QRCode::OUTPUT_IMAGE_PNG,
-					'imageBase64'  => false,
+					'version'     => 5,
+					'eccLevel'    => QRCode::ECC_H,
+					'scale'       => 6,
+					'outputType'  => QRCode::OUTPUT_IMAGE_PNG,
+					'imageBase64' => false,
 				]);
 
-				// ✅ Generate QR Code 
+				// Generate QR Code
 				$qrcode = new QRCode($options);
 				$imageData = $qrcode->render($token);
 
-				// ✅ Save To file (binary)
-				file_put_contents($fullPath, $imageData);
+				// Simpan konsisten di public disk (storage/app/public/uploads/qrcode)
+				Storage::disk('public')->makeDirectory('uploads/qrcode');
+				$filename = 'member_' . $membership->id . '_' . Str::random(8) . '.png';
+				$relativePath = 'uploads/qrcode/' . $filename;
+				Storage::disk('public')->put($relativePath, $imageData);
 
-				// ✅ Save To file (base64)
+				// Hapus QR lama jika ada
+				if ($membership->m_qrcode_path && $membership->m_qrcode_path !== $relativePath) {
+					deleteSinglePhoto($membership->m_qrcode_path);
+				}
+
 				$base64 = 'data:image/png;base64,' . base64_encode($imageData);
 
 				$dataUpdate['m_qrcode_path']   = $relativePath;
@@ -420,7 +432,36 @@ class C_MembershipPayment
 				$dataUpdate['m_end_date']   = null;
 			}
 
+			$previousStatus = $membership->m_status;
 			$membership->update($dataUpdate);
+
+			if ($m_status === 'completed') {
+				recordProfitTransactionsForPayment($membershipPayment, $membership, (int) $request->user()->id);
+				if ($previousStatus !== 'completed') {
+					sendUserNotification(
+						(int) $membership->user_id,
+						'Pembayaran Dikonfirmasi',
+						"Membership {$membership->m_name} Anda telah aktif hingga " . ($endDate ? $endDate->format('d M Y') : '-') . '. QR Code siap digunakan.',
+						'payment',
+						(int) $request->user()->id
+					);
+				}
+			} elseif ($m_status === 'failed' && $previousStatus !== 'failed') {
+				sendUserNotification(
+					(int) $membership->user_id,
+					'Pembayaran Ditolak',
+					"Pembayaran untuk paket {$membership->m_name} berstatus gagal. Silakan periksa bukti pembayaran atau hubungi admin.",
+					'payment',
+					(int) $request->user()->id
+				);
+			}
+
+			saveLogActivity(
+				$request->user()->id,
+				'Update',
+				'Membership Payment Confirm',
+				"Confirm Payment ID: {$membershipPayment->id} -> {$m_status}"
+			);
 
 			DB::commit();
 			return response()->json([

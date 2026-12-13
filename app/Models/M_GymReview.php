@@ -58,6 +58,14 @@ class M_GymReview extends Model
 	}
 
 	/**
+	 * Relasi ke Foto Review
+	 */
+	public function photos()
+	{
+		return $this->hasMany(M_GymReviewPhoto::class, 'gym_review_id');
+	}
+
+	/**
 	 * Relasi ke User yang mengubah data review
 	 */
 	public function updater()
@@ -73,14 +81,47 @@ class M_GymReview extends Model
 			->leftJoin('tbl_memberships as m', 'm.id', '=', 'gr.membership_id')
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
 			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
-			->orderBy('gr.id', 'desc') // recommended
+			->orderBy('gr.id', 'desc')
 			->get();
+	}
+
+	public function getAllDataApi()
+	{
+		return DB::table('tbl_gym_reviews as gr')
+			->select(
+				'gr.id',
+				'gr.gym_id',
+				'gr.membership_id',
+				'm.user_id',
+				'u.name',
+				'p.pl_name',
+				'p.pl_type',
+				'g.g_name',
+				'gr.gr_rating',
+				'gr.gr_review',
+				'gr.gr_is_approved',
+				'gr.created_by',
+				'gr.created_at as date_review'
+			)
+			->leftJoin('tbl_gyms as g', 'g.id', '=', 'gr.gym_id')
+			->leftJoin('tbl_memberships as m', 'm.id', '=', 'gr.membership_id')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
+			->orderBy('gr.id', 'desc');
+	}
+
+	public function getDataByUserIdApi($userId)
+	{
+		return $this->getAllDataApi()->where(function ($q) use ($userId) {
+			$q->where('m.user_id', $userId)
+				->orWhere('gr.created_by', $userId);
+		});
 	}
 
 	public function getDetailDataById($id)
 	{
 		return DB::table('tbl_gym_reviews as gr')
-			->select('gr.id', 'g.id as gym_id', 'u.id as membership_id', 'p.id as plan_id', 'u.name', 'u.address', 'u.phone', 'u.email', 'p.pl_name', 'p.pl_type', 'gr.gr_rating', 'gr.gr_review', 'gr.gr_is_approved', 'gr.created_at', 'g.g_name')
+			->select('gr.id', 'g.id as gym_id', 'm.id as membership_id', 'p.id as plan_id', 'u.name', 'u.address', 'u.phone', 'u.email', 'p.pl_name', 'p.pl_type', 'gr.gr_rating', 'gr.gr_review', 'gr.gr_is_approved', 'gr.created_at', 'g.g_name')
 			->leftJoin('tbl_gyms as g', 'g.id', '=', 'gr.gym_id')
 			->leftJoin('tbl_memberships as m', 'm.id', '=', 'gr.membership_id')
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')

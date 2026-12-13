@@ -81,7 +81,7 @@ class M_Attandence extends Model
 	public function getDetailDataById($id)
 	{
 		return DB::table('tbl_attandences as at')
-			->select('at.id', 'g.id as gym_id', 'u.id as membership_id', 'p.id as plan_id', 'u.name', 'u.photo', 'u.username', 'u.phone', 'u.gender', 'u.birth_date', 'u.address', 'u.email', 'p.pl_name', 'p.pl_type', 'p.pl_credit_amount', 'p.pl_duration_month', 'p.pl_valid_day', 'at.at_check_in', 'at.at_check_out', 'g.g_name')
+			->select('at.id', 'g.id as gym_id', 'm.id as membership_id', 'm.user_id', 'p.id as plan_id', 'u.name', 'u.photo', 'u.username', 'u.phone', 'u.gender', 'u.birth_date', 'u.address', 'u.email', 'p.pl_name', 'p.pl_type', 'p.pl_credit_amount', 'p.pl_duration_month', 'p.pl_valid_day', 'at.at_check_in', 'at.at_check_out', 'g.g_name')
 			->leftJoin('tbl_gyms as g', 'g.id', '=', 'at.gym_id')
 			->leftJoin('tbl_memberships as m', 'm.id', '=', 'at.membership_id')
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
@@ -96,21 +96,58 @@ class M_Attandence extends Model
 			->leftJoin('tbl_profit_gyms as ps', 'pg.id', '=', 'ps.plan_gym_id')
 			->where('pg.plan_id', $plan_id)
 			->where('pg.gym_id', $gym_id)
+			->where('pg.pg_is_active', 1)
 			->first();
 	}
 
-	public function getAttandence($search, $searchStartDate, $searchEndDate)
+	public function getAllDataApi()
+	{
+		return DB::table('tbl_attandences as at')
+			->select(
+				'at.id',
+				'at.membership_id',
+				'at.gym_id',
+				'm.user_id',
+				'u.name as user_name',
+				'p.pl_name',
+				'p.pl_type',
+				'g.g_name',
+				'at.at_check_in',
+				'at.at_check_out',
+				'at.at_credit_used'
+			)
+			->leftJoin('tbl_gyms as g', 'g.id', '=', 'at.gym_id')
+			->leftJoin('tbl_memberships as m', 'm.id', '=', 'at.membership_id')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
+			->orderBy('at.at_check_in', 'desc');
+	}
+
+	public function getDataByUserIdApi($userId)
+	{
+		return $this->getAllDataApi()->where('m.user_id', $userId);
+	}
+
+	public function getAttandence($search, $searchStartDate, $searchEndDate, $userId = null)
 	{
 		$query = DB::table('tbl_attandences')
-			->join('tbl_gyms', 'tbl_attandences.gym_id', 'tbl_gyms.id')
-			->join('tbl_memberships', 'tbl_attandences.membership_id', 'tbl_memberships.id')
-			->join('tbl_users', 'tbl_memberships.user_id', 'tbl_users.id')
+			->join('tbl_gyms', 'tbl_attandences.gym_id', '=', 'tbl_gyms.id')
+			->join('tbl_memberships', 'tbl_attandences.membership_id', '=', 'tbl_memberships.id')
+			->join('tbl_users', 'tbl_memberships.user_id', '=', 'tbl_users.id')
 			->select('tbl_attandences.id', 'tbl_users.name', 'tbl_attandences.at_check_in', 'tbl_attandences.at_check_out', 'tbl_gyms.g_name', 'tbl_users.photo')
-			->orderBy('tbl_attandences.at_check_in');
-		if ($search) {
-			$query->where('tbl_gyms.g_name', 'like', '%' . $search . '%');
-			$query->orWhere('tbl_users.name', 'like', '%' . $search . '%');
+			->orderBy('tbl_attandences.at_check_in', 'desc');
+
+		if ($userId !== null) {
+			$query->where('tbl_memberships.user_id', $userId);
 		}
+
+		if ($search) {
+			$query->where(function ($q) use ($search) {
+				$q->where('tbl_gyms.g_name', 'like', '%' . $search . '%')
+					->orWhere('tbl_users.name', 'like', '%' . $search . '%');
+			});
+		}
+
 		if ($searchStartDate && $searchEndDate) {
 			$query->whereDate('tbl_attandences.at_check_in', '>=', $searchStartDate)
 				->whereDate('tbl_attandences.at_check_in', '<=', $searchEndDate);

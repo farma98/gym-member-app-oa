@@ -152,6 +152,7 @@ class C_Gym
 				'g_latitude' => $request->g_latitude,
 				'g_longitude' => $request->g_longitude,
 				'g_address' => $request->g_address,
+				'g_description' => $request->g_description,
 				'g_is_active' => $request->g_is_active,
 				'g_photo' => $photoPath,
 				'created_by' => $request->user()->id,
@@ -303,6 +304,7 @@ class C_Gym
 				'g_latitude' => $request->g_latitude,
 				'g_longitude' => $request->g_longitude,
 				'g_address' => $request->g_address,
+				'g_description' => $request->g_description,
 				'g_is_active' => $request->g_is_active,
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),
@@ -367,8 +369,8 @@ class C_Gym
 			abort(404);
 		}
 
-		$data = DB::table('tbl_gyms')->where('id', $id)->first();
-		$photos = DB::table('tbl_gym_photos')->where('gym_review_id', $id)->get();
+		$data = M_Gym::find($id);
+		$photos = M_GymPhoto::where('gym_id', $id)->get();
 
 		if (!$data) {
 			return response()->json([
@@ -393,15 +395,7 @@ class C_Gym
 			deleteSinglePhoto($data->g_photo);
 			deleteMultiplePhotos($photos, 'gp_photo');
 
-			// Delete Photo if exists
-			foreach ($photos as $photo) {
-
-				if ($photo->gp_photo && Storage::exists('public/' . $photo->gp_photo)) {
-					Storage::delete('public/' . $photo->gp_photo);
-				}
-			}
-
-			$photos->delete();
+			M_GymPhoto::where('gym_id', $id)->delete();
 			$data->delete();
 
 			DB::commit();

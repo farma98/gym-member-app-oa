@@ -206,6 +206,7 @@ document.addEventListener("alpine:init", () => {
                 id: "",
                 user_id: "",
                 plan_id: "",
+                payment_method_id: "",
             };
             this.errors = {};
 

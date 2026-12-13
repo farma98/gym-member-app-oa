@@ -13,10 +13,14 @@ use Illuminate\Support\Facades\Validator;
 
 class C_Attandence
 {
-	public function __construct(Request $request)
+	public function __construct()
 	{
 		$this->M_Attandence = new M_Attandence();
-		$this->user = $request->user();
+	}
+
+	private function currentUser()
+	{
+		return request()->user();
 	}
 
 	public function index(Request $request)
@@ -25,13 +29,11 @@ class C_Attandence
 		$perPage = $request->get('per_page', 10);
 		$page    = $request->get('page', 1);
 
-		// ✅ Query base
-		if ($this->user->id == 1) {
-			// Superadmin → all data
+		// Query base
+		if (isAdminRole($this->currentUser())) {
 			$query = $this->M_Attandence->getAllDataApi();
 		} else {
-			// Customer → self data
-			$query = $this->M_Attandence->getDataByUserIdApi($this->user->id);
+			$query = $this->M_Attandence->getDataByUserIdApi($this->currentUser()->id);
 		}
 
 		// ✅ Paginate
@@ -103,14 +105,19 @@ class C_Attandence
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya membership miliknya sendiri
+		if (!isAdminRole($this->currentUser()) && (int) $data->user_id !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
 			], 403);
+		}
+
+		if ($data->m_status !== 'completed') {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Membership is not active.'
+			], 422);
 		}
 
 		$gym = $this->M_Attandence->getDataByPlanId($data->plan_id, $request->gym_id);
@@ -122,9 +129,11 @@ class C_Attandence
 			], 404);
 		}
 
-		// ✅ Membership Date Validation
+		// Membership Date Validation
+		$checkIn = preg_match('/^\d{2}:\d{2}(:\d{2})?$/', trim((string) $request->at_check_in))
+			? Carbon::today()->setTimeFromTimeString($request->at_check_in)
+			: Carbon::parse($request->at_check_in);
 
-		$checkIn = Carbon::parse($request->at_check_in);
 		$start   = Carbon::parse($data->m_start_date)->startOfDay();
 		$end     = Carbon::parse($data->m_end_date)->endOfDay();
 
@@ -135,23 +144,23 @@ class C_Attandence
 			], 422);
 		}
 
-		// ✅ Daily Limit
+		// Daily Limit
 		$dailyCount = M_Attandence::where('membership_id', $data->id)
 			->where('gym_id', $request->gym_id)
-			->whereDate('at_check_in', Carbon::today())
+			->whereDate('at_check_in', $checkIn->toDateString())
 			->count();
 
-		if ($dailyCount >= $gym->ps_daily_limit) {
+		if ($gym->ps_daily_limit > 0 && $dailyCount >= $gym->ps_daily_limit) {
 			return response()->json([
 				'status' => false,
 				'message' => 'Daily gym limit reached'
 			], 422);
 		}
 
-		// ✅ Weekly Limit (based on membership start)
+		// Weekly Limit (based on membership start)
 		$startDate = Carbon::parse($data->m_start_date)->startOfDay();
-		$today = Carbon::today();
-		$weekIndex = floor($startDate->diffInDays($today) / 7);
+		$checkInDay = $checkIn->copy()->startOfDay();
+		$weekIndex = (int) floor($startDate->diffInDays($checkInDay) / 7);
 
 		$weekStart = $startDate->copy()->addDays($weekIndex * 7);
 		$weekEnd   = $weekStart->copy()->addDays(6)->endOfDay();
@@ -161,19 +170,20 @@ class C_Attandence
 			->whereBetween('at_check_in', [$weekStart, $weekEnd])
 			->count();
 
-		if ($weeklyCount >= $gym->ps_weekly_limit) {
+		if ($gym->ps_weekly_limit > 0 && $weeklyCount >= $gym->ps_weekly_limit) {
 			return response()->json([
 				'status' => false,
 				'message' => 'Weekly gym limit reached (' . $gym->ps_weekly_limit . ')'
 			], 422);
 		}
 
-		// ✅ Credit Limit
+		// Credit Limit
+		$creditCost = (int) ($gym->ps_credit_limit ?? 0);
 		if ($data->m_type === 'credit') {
-			$usedCredit = M_Attandence::where('membership_id', $data->id)
+			$usedCredit = (int) M_Attandence::where('membership_id', $data->id)
 				->sum('at_credit_used');
 
-			if ($usedCredit >= $data->m_remaining_credit) {
+			if (($usedCredit + $creditCost) > (int) $data->m_remaining_credit) {
 				return response()->json([
 					'status' => false,
 					'message' => 'Credit limit exceeded'
@@ -185,13 +195,21 @@ class C_Attandence
 			DB::beginTransaction();
 
 			$attendance = M_Attandence::create([
-				'membership_id'   => $data->id,
-				'gym_id'          => $request->gym_id,
-				'at_check_in'     => $checkIn,
-				'at_credit_used'  => $gym->ps_credit_limit,
-				'created_by'      => $this->user->id,
-				'created_at'      => now(),
+				'membership_id'  => $data->id,
+				'gym_id'         => $request->gym_id,
+				'at_check_in'    => $checkIn,
+				'at_credit_used' => $data->m_type === 'credit' ? $creditCost : 0,
+				'created_by'     => $this->currentUser()->id,
+				'created_at'     => now(),
 			]);
+
+			sendUserNotification(
+				(int) $data->user_id,
+				'Check-in Berhasil',
+				'Anda berhasil check-in pada ' . $checkIn->format('d M Y H:i') . '. Selamat berlatih!',
+				'attendance',
+				(int) $this->currentUser()->id
+			);
 
 			DB::commit();
 
@@ -239,10 +257,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
+		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -286,10 +303,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
+		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -331,10 +347,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
+		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -358,7 +373,7 @@ class C_Attandence
 				'membership_id' => $request->membership_id,
 				'gym_id'        => $request->gym_id,
 				'at_check_in'   => $atCheckIn,
-				'updated_by'    => $this->user->id,
+				'updated_by'    => $this->currentUser()->id,
 				'updated_at'    => now(),
 			]);
 
@@ -403,10 +418,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
+		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -428,7 +442,7 @@ class C_Attandence
 
 			$data->update([
 				'at_check_out' => now(),
-				'updated_by'   => $this->user->id,
+				'updated_by'   => $this->currentUser()->id,
 				'updated_at'   => now(),
 			]);
 
@@ -473,10 +487,9 @@ class C_Attandence
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		$ownerId = $data->user_id ?? ($data->membership->user_id ?? $data->created_by ?? null);
+		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -525,7 +538,8 @@ class C_Attandence
 		$searchStartDate = $request->query('start_date');
 		$searchEndDate = $request->query('end_date');
 
-		$data = $this->M_Attandence->getAttandence($search, $searchStartDate, $searchEndDate);
+		$userId = isAdminRole($this->currentUser()) ? null : $this->currentUser()->id;
+		$data = $this->M_Attandence->getAttandence($search, $searchStartDate, $searchEndDate, $userId);
 
 		if (!$data) {
 			return response()->json([
@@ -537,12 +551,12 @@ class C_Attandence
 		// Format data sesuai kebutuhan Flutter
 		$formattedData = $data->map(function ($attandence) {
 			return [
-				'id' => $attandence->id,
-				'name' => $attandence->name,
-				'gym' => $attandence->g_name,
-				'at_check_in' => Carbon::parse($attandence->at_check_in)->format('d-m-Y H:s'),
-				'at_check_out' => $attandence->at_check_out == NULL ? 'Check Out Not Yet!' : Carbon::parse($attandence->at_check_out)->format('d-m-Y H:s'),
-				'image_url' => $attandence->photo
+				'id'           => $attandence->id,
+				'name'         => $attandence->name,
+				'gym'          => $attandence->g_name,
+				'at_check_in'  => Carbon::parse($attandence->at_check_in)->format('d-m-Y H:i'),
+				'at_check_out' => $attandence->at_check_out === null ? 'Check Out Not Yet!' : Carbon::parse($attandence->at_check_out)->format('d-m-Y H:i'),
+				'image_url'    => $attandence->photo
 			];
 		});
 

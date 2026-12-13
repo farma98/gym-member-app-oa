@@ -13,10 +13,14 @@ use Illuminate\Support\Facades\Validator;
 
 class C_GymReview
 {
-	public function __construct(Request $request)
+	public function __construct()
 	{
 		$this->M_GymReview = new M_GymReview();
-		$this->user = $request->user();
+	}
+
+	private function currentUser()
+	{
+		return request()->user();
 	}
 
 	public function index(Request $request)
@@ -25,25 +29,23 @@ class C_GymReview
 		$perPage = $request->get('per_page', 10);
 		$page    = $request->get('page', 1);
 
-		// ✅ Query base
-		if ($this->user->id == 1) {
-			// Superadmin → all data
+		// Query base
+		if (isAdminRole($this->currentUser())) {
 			$query = $this->M_GymReview->getAllDataApi();
 		} else {
-			// Customer → self data
-			$query = $this->M_GymReview->getDataByUserIdApi($this->user->id);
+			$query = $this->M_GymReview->getDataByUserIdApi($this->currentUser()->id);
 		}
 
-		// ✅ Paginate
-		$reviews = $query->paginate($perPage, ['*'], 'page', $page);
-
 		/**
-		 * ✅ Optional filter
+		 * Optional filter SEBELUM paginate!
 		 * status = 1 (published) | 0 (unpublished)
 		 */
 		if ($request->has('status')) {
-			$query->where('gr_is_approved', $request->status);
+			$query->where('gr.gr_is_approved', $request->status);
 		}
+
+		// Paginate
+		$reviews = $query->paginate($perPage, ['*'], 'page', $page);
 
 		// ✅ Transform data
 		$data = $reviews->getCollection()->map(function ($row) {
@@ -95,7 +97,7 @@ class C_GymReview
 		 */
 		$exists = M_GymReview::where('membership_id', $request->membership_id)
 			->where('gym_id', $request->gym_id)
-			->where('created_by', $this->user->id)
+			->where('created_by', $this->currentUser()->id)
 			->exists();
 
 		if ($exists) {
@@ -116,7 +118,7 @@ class C_GymReview
 				'gr_review'      => $request->gr_review,
 				'gr_rating'      => $request->gr_rating,
 				'gr_is_approved' => 0,
-				'created_by'     => $this->user->id,
+				'created_by'     => $this->currentUser()->id,
 				'created_at'     => now(),
 			]);
 
@@ -131,7 +133,7 @@ class C_GymReview
 					files: $request->file('slide_photos'),
 					photoField: 'grp_photo',
 					folderPath: 'uploads/review',
-					userId: $this->user->id
+					userId: $this->currentUser()->id
 				);
 			}
 
@@ -183,10 +185,8 @@ class C_GymReview
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		if (!isAdminRole($this->currentUser()) && (int) $data->created_by !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -249,10 +249,8 @@ class C_GymReview
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		if (!isAdminRole($this->currentUser()) && (int) $data->created_by !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -305,10 +303,8 @@ class C_GymReview
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		if (!isAdminRole($this->currentUser()) && (int) $data->created_by !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -325,10 +321,10 @@ class C_GymReview
 		try {
 			DB::beginTransaction();
 
-			// ✅ Only admin can approve
-			$isApproved = $this->user->role === 'user'
-				? $data->gr_is_approved
-				: $request->gr_is_approved;
+		// Hanya admin yang boleh mengubah gr_is_approved
+		$isApproved = isAdminRole($this->currentUser())
+			? (bool) ($request->has('gr_is_approved') ? $request->gr_is_approved : $data->gr_is_approved)
+			: $data->gr_is_approved;
 
 			$data->update([
 				'membership_id'  => $request->membership_id,
@@ -336,7 +332,7 @@ class C_GymReview
 				'gr_review'      => $request->gr_review,
 				'gr_rating'      => $request->gr_rating,
 				'gr_is_approved' => $isApproved,
-				'updated_by'     => $this->user->id,
+				'updated_by'     => $this->currentUser()->id,
 				'updated_at'     => Carbon::now(),
 			]);
 
@@ -349,7 +345,7 @@ class C_GymReview
 					files: $request->file('slide_photos'),
 					photoField: 'grp_photo',
 					folderPath: 'uploads/review',
-					userId: $this->user->id
+					userId: $this->currentUser()->id
 				);
 			}
 
@@ -384,8 +380,8 @@ class C_GymReview
 			], 400);
 		}
 
-		// ✅ Find review
-		$data = DB::table('tbl_gym_reviews')->where('id', $id)->first();
+		// Find review (Eloquent model)
+		$data = M_GymReview::find($id);
 
 		if (!$data) {
 			return response()->json([
@@ -394,30 +390,26 @@ class C_GymReview
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization
+		if (!isAdminRole($this->currentUser()) && (int) $data->created_by !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
 			], 403);
 		}
 
-		// ✅ Get photos
-		$photos = DB::table('tbl_gym_review_photos')
-			->where('gym_review_id', $id)
-			->get();
+		// Get photos
+		$photos = M_GymReviewPhoto::where('gym_review_id', $id)->get();
 
 		try {
 			DB::beginTransaction();
 
-			// ✅ Delete physical image files
+			// Delete physical image files
 			if ($photos->count() > 0) {
 				deleteMultiplePhotos($photos, 'grp_photo');
 			}
 
-			$photos->delete();
+			M_GymReviewPhoto::where('gym_review_id', $id)->delete();
 			$data->delete();
 
 			DB::commit();
@@ -446,13 +438,12 @@ class C_GymReview
 			'gym_id'         => 'required|exists:tbl_gyms,id',
 			'gr_review'      => 'required|string|max:1000',
 			'gr_rating'      => 'required|integer|min:1|max:5',
-			'gr_is_approved' => 'required|boolean',
+			'gr_is_approved' => 'nullable|boolean',
 		], [
 			'membership_id.required' => 'Must Be Filled.',
 			'gym_id.required' => 'Must Be Filled.',
 			'gr_review.required' => 'Must Be Filled.',
 			'gr_rating.required' => 'Must Be Filled.',
-			'gr_is_approved.required' => 'Must Be Filled.',
 		]);
 	}
 

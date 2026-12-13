@@ -294,6 +294,10 @@ class C_User
 				$updateData['photo'] = $photoPath;
 			}
 
+			if ($request->filled('password')) {
+				$updateData['password'] = Hash::make($request->password);
+			}
+
 			$data->update($updateData);
 
 			// 🔥 retrieve data after update
@@ -336,7 +340,14 @@ class C_User
 			abort(404);
 		}
 
-		$data = DB::table('tbl_users')->where('id', $id)->first();
+		if ((int) $id === 1 || (int) $id === (int) $request->user()->id) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Forbidden, this account cannot be deleted!',
+			], 403);
+		}
+
+		$data = M_User::find($id);
 
 		if (!$data) {
 			return response()->json([
@@ -361,8 +372,6 @@ class C_User
 			// Delete Photo if exists
 			deleteSinglePhoto($data->photo);
 			$data->delete();
-
-			DB::table('tbl_users')->where('id', $id)->delete();
 
 			DB::commit();
 			return response()->json([
@@ -405,7 +414,14 @@ class C_User
 			'city_id' => 'required',
 			'address' => 'required',
 			'status' => 'required',
-			'password' => $id ? 'nullable' : [
+			'password' => $id ? [
+				'nullable',
+				'min:8',
+				'regex:/[a-z]/',
+				'regex:/[A-Z]/',
+				'regex:/[0-9]/',
+				'regex:/[\W_]/',
+			] : [
 				'required',
 				'min:8',
 				'regex:/[a-z]/',
@@ -413,7 +429,7 @@ class C_User
 				'regex:/[0-9]/',
 				'regex:/[\W_]/',
 			],
-			// 'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+			'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
 		]);
 	}
 }

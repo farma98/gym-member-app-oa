@@ -15,10 +15,14 @@ use Illuminate\Support\Facades\Validator;
 
 class C_Membership
 {
-	public function __construct(Request $request)
+	public function __construct()
 	{
 		$this->M_Membership = new M_Membership();
-		$this->user = $request->user();
+	}
+
+	private function currentUser()
+	{
+		return request()->user();
 	}
 
 	public function index(Request $request)
@@ -27,13 +31,13 @@ class C_Membership
 		$perPage = $request->get('per_page', 10);
 		$page    = $request->get('page', 1);
 
-		// ✅ Query base
-		if ($this->user->id == 1) {
-			// Superadmin → all data
+		// Query base
+		if (isAdminRole($this->currentUser())) {
+			// Admin → all data
 			$query = $this->M_Membership->getAllDataApi();
 		} else {
 			// Customer → self data
-			$query = $this->M_Membership->getDataByUserIdApi($this->user->id);
+			$query = $this->M_Membership->getDataByUserIdApi($this->currentUser()->id);
 		}
 
 		// ✅ Paginate
@@ -92,15 +96,22 @@ class C_Membership
 
 	public function store(Request $request)
 	{
-		// ✅ Validation
+		// Non-admin selalu terikat pada user_id sendiri (mencegah IDOR)
+		$targetUserId = isAdminRole($this->currentUser())
+			? ($request->user_id ?? $this->currentUser()->id)
+			: $this->currentUser()->id;
+
+		$request->merge(['user_id' => $targetUserId]);
+
+		// Validation
 		$validator = $this->validationData($request);
 
 		if ($validator->fails()) {
-			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+			return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
 		}
 
-		// ✅ Check pending membership
-		$existsPending = M_Membership::where('user_id', $request->user_id)
+		// Check pending membership
+		$existsPending = M_Membership::where('user_id', $targetUserId)
 			->where('m_status', 'pending')
 			->exists();
 
@@ -111,8 +122,8 @@ class C_Membership
 			], 409);
 		}
 
-		// ✅ Check active membership
-		$existsCompleted = M_Membership::where('user_id', $request->user_id)
+		// Check active membership
+		$existsCompleted = M_Membership::where('user_id', $targetUserId)
 			->where('m_status', 'completed')
 			->whereDate('m_end_date', '>=', now())
 			->exists();
@@ -130,37 +141,38 @@ class C_Membership
 			$plan = M_Plan::findOrFail($request->plan_id);
 			$paymentMethod = M_PaymentMethod::findOrFail($request->payment_method_id);
 
-			// ✅ Create Membership
+			// Create Membership
 			$membership = M_Membership::create([
-				'user_id' => $request->user_id,
+				'user_id' => $targetUserId,
 				'plan_id' => $plan->id,
 				'm_name'  => $plan->pl_name,
 				'm_type'  => $plan->pl_type,
 
 				'm_remaining_credit' => $plan->pl_type === 'credit'
-					? $plan->pl_credit_amount
+					? ($plan->pl_credit_amount ?? 0)
 					: 0,
 
 				'm_remaining_duration' => $plan->pl_type === 'duration'
-					? $plan->pl_duration_month * 30
+					? (($plan->pl_duration_month ?? 1) * 30)
 					: 0,
 
-				'm_valid_day' => $plan->pl_valid_day,
+				'm_valid_day' => $plan->pl_valid_day ?? 0,
 				'm_status'    => 'pending',
 
-				'created_by' => $this->user->id,
+				'created_by' => $this->currentUser()->id,
 				'created_at' => now(),
 			]);
 
-			// ✅ Create Payment
+			// Create Payment
 			M_MembershipPayment::create([
-				'membership_id'      => $membership->id,
-				'payment_method_id'  => $paymentMethod->id,
-				'mp_amount'          => $plan->pl_price,
-				'mp_status'          => 'pending',
-				'mp_name'            => $paymentMethod->pm_name,
-				'created_by'         => $this->user->id,
-				'created_at'         => now(),
+				'membership_id'            => $membership->id,
+				'payment_method_id'        => $paymentMethod->id,
+				'mp_amount'                => $plan->pl_price,
+				'mp_status'                => 'pending',
+				'mp_name'                  => $plan->pl_name,
+				'mp_transaction_reference' => 'TRX-' . strtoupper(uniqid()),
+				'created_by'               => $this->currentUser()->id,
+				'created_at'               => now(),
 			]);
 
 			DB::commit();
@@ -211,7 +223,7 @@ class C_Membership
 		// ✅ Authorization:
 		// Superadmin (id = 1) → free
 		// Customer → just data self
-		if ($this->user->id !== 1 && $data->user_id !== $this->user->id) {
+		if ($this->currentUser()->id !== 1 && $data->user_id !== $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -281,7 +293,7 @@ class C_Membership
 		// ✅ Authorization:
 		// Superadmin (id = 1) → free
 		// Customer → just data self
-		if ($this->user->id !== 1 && $data->user_id !== $this->user->id) {
+		if ($this->currentUser()->id !== 1 && $data->user_id !== $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -341,21 +353,32 @@ class C_Membership
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->user_id !== $this->user->id) {
+		// Authorization
+		if (!isAdminRole($this->currentUser()) && $data->user_id !== $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
 			], 403);
 		}
 
-		// ✅ Validation
+		// Non-admin tidak boleh mengubah user_id dan hanya boleh edit saat pending
+		$targetUserId = isAdminRole($this->currentUser())
+			? ($request->user_id ?? $data->user_id)
+			: $this->currentUser()->id;
+		$request->merge(['user_id' => $targetUserId]);
+
+		if (!isAdminRole($this->currentUser()) && $data->m_status !== 'pending') {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Only pending membership can be edited.'
+			], 422);
+		}
+
+		// Validation
 		$validator = $this->validationData($request);
 
 		if ($validator->fails()) {
-			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+			return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
 		}
 
 		try {
@@ -365,36 +388,35 @@ class C_Membership
 			$paymentMethod = M_PaymentMethod::findOrFail($request->payment_method_id);
 
 			$data->update([
-				'user_id' => $request->user_id,
+				'user_id' => $targetUserId,
 				'plan_id' => $plan->id,
 				'm_name'  => $plan->pl_name,
 				'm_type'  => $plan->pl_type,
 
 				'm_remaining_credit' => $plan->pl_type === 'credit'
-					? $plan->pl_credit_amount
+					? ($plan->pl_credit_amount ?? 0)
 					: 0,
 
 				'm_remaining_duration' => $plan->pl_type === 'duration'
-					? $plan->pl_duration_month * 30
+					? (($plan->pl_duration_month ?? 1) * 30)
 					: 0,
 
-				'm_valid_day' => $plan->pl_valid_day,
+				'm_valid_day' => $plan->pl_valid_day ?? 0,
 				'm_status'    => 'pending',
-				'updated_by'  => $this->user->id,
+				'updated_by'  => $this->currentUser()->id,
 				'updated_at'  => now(),
 			]);
 
-			// ✅ Update payment
+			// Update payment
 			$payment = M_MembershipPayment::where('membership_id', $data->id)->first();
 
 			if ($payment) {
-
 				$payment->update([
 					'payment_method_id' => $paymentMethod->id,
 					'mp_amount'         => $plan->pl_price,
 					'mp_status'         => 'pending',
-					'mp_name'           => $paymentMethod->pm_name,
-					'updated_by'        => $this->user->id,
+					'mp_name'           => $plan->pl_name,
+					'updated_by'        => $this->currentUser()->id,
 					'updated_at'        => now(),
 				]);
 			}
@@ -420,7 +442,15 @@ class C_Membership
 
 	public function status(Request $request, string $idEncrypted)
 	{
-		// ✅ Decrypt ID
+		// Hanya Admin/Owner yang boleh mengubah status aktif/non-aktif membership
+		if (!isAdminRole($this->currentUser())) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Forbidden access. Admin privileges required.'
+			], 403);
+		}
+
+		// Decrypt ID
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -439,16 +469,6 @@ class C_Membership
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->user_id !== $this->user->id) {
-			return response()->json([
-				'status'  => false,
-				'message' => 'Forbidden access.'
-			], 403);
-		}
-
 		try {
 			DB::beginTransaction();
 
@@ -459,7 +479,7 @@ class C_Membership
 
 			$data->update([
 				'm_status'   => $newStatus,
-				'updated_by' => $this->user->id,
+				'updated_by' => $this->currentUser()->id,
 				'updated_at' => now(),
 			]);
 
@@ -507,10 +527,8 @@ class C_Membership
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->user_id !== $this->user->id) {
+		// Authorization
+		if (!isAdminRole($this->currentUser()) && $data->user_id !== $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -520,22 +538,17 @@ class C_Membership
 		try {
 			DB::beginTransaction();
 
-			// 🔥 Get Data Payment
-			$membershipPayment = DB::table('tbl_membership_payments')
-				->where('membership_id', $id)
-				->first();
+			// Get Data Payments (Eloquent models, bukan stdClass)
+			$membershipPayments = M_MembershipPayment::where('membership_id', $id)->get();
 
-			// ✅ Remove Photo If Exist
-			if (!empty($data->mp_proof_image)) {
-				deleteSinglePhoto($data->mp_proof_image);
+			// Remove QR & proof images if exist
+			deleteSinglePhoto($data->m_qrcode_path);
+			foreach ($membershipPayments as $payment) {
+				deleteSinglePhoto($payment->mp_proof_image);
+				$payment->delete();
 			}
 
-			// ✅ Delete payment
-			if ($membershipPayment) {
-				$membershipPayment->delete();
-			}
-
-			// ✅ Delete membership
+			// Delete membership
 			$data->delete();
 
 			DB::commit();

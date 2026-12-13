@@ -128,14 +128,39 @@ class C_Attandence
 		}
 
 		$membership = M_Membership::find($request->membership_id);
+
+		if (!$membership) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Membership not found.'
+			], 404);
+		}
+
+		if ($membership->m_status !== 'completed') {
+			return response()->json([
+				'status' => false,
+				'message' => 'Membership is not active.'
+			], 422);
+		}
+
 		$gym = $this->M_Attandence->getDataByPlanId($membership->plan_id, $request->gym_id);
 
+		if (!$gym) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Gym or plan configuration not found.'
+			], 404);
+		}
+
 		// ✅ Check Data Must Range Start and End Membership
-		$checkIn = Carbon::parse($request->at_check_in);
+		$atCheckIn = preg_match('/^\d{2}:\d{2}(:\d{2})?$/', trim((string) $request->at_check_in))
+			? Carbon::today()->setTimeFromTimeString($request->at_check_in)
+			: Carbon::parse($request->at_check_in);
+
 		$start   = Carbon::parse($membership->m_start_date)->startOfDay();
 		$end     = Carbon::parse($membership->m_end_date)->endOfDay();
 
-		if ($checkIn->lt($start) || $checkIn->gt($end)) {
+		if ($atCheckIn->lt($start) || $atCheckIn->gt($end)) {
 			return response()->json([
 				'status' => false,
 				'message' => 'Forbidden, data must be within membership period'
@@ -145,25 +170,25 @@ class C_Attandence
 		// ✅ Check Data Exist By Day Max Per Gym
 		$existsDay = M_Attandence::where('membership_id', $request->membership_id)
 			->where('gym_id', $request->gym_id)
-			->whereDate('at_check_in', Carbon::today())
+			->whereDate('at_check_in', $atCheckIn->toDateString())
 			->count();
 
-		if ($existsDay >= $gym->ps_daily_limit) {
+		if ($gym->ps_daily_limit > 0 && $existsDay >= $gym->ps_daily_limit) {
 			return response()->json([
 				'status' => false,
-				'message' => 'This user is already assigned to this gym today.'
-			]);
+				'message' => 'Daily gym limit reached (' . $gym->ps_daily_limit . ' max times per day).'
+			], 422);
 		}
 
 		// ✅ Check Data Exist By Week Max Per Gym
 		$startDate = Carbon::parse($membership->m_start_date)->startOfDay();
-		$today = Carbon::today();
+		$checkInDay = $atCheckIn->copy()->startOfDay();
 
-		// count difference from start to today
-		$daysDiff = $startDate->diffInDays($today);
+		// count difference from start to check-in date
+		$daysDiff = $startDate->diffInDays($checkInDay);
 
 		// count week index from start
-		$weekIndex = floor($daysDiff / 7);
+		$weekIndex = (int) floor($daysDiff / 7);
 
 		// range date week active
 		$weekStart = $startDate->copy()->addDays($weekIndex * 7);
@@ -174,20 +199,20 @@ class C_Attandence
 			->whereBetween('at_check_in', [$weekStart, $weekEnd])
 			->count();
 
-		if ($weeklyCount >= $gym->ps_weekly_limit) {
+		if ($gym->ps_weekly_limit > 0 && $weeklyCount >= $gym->ps_weekly_limit) {
 			return response()->json([
 				'status' => false,
 				'message' => 'Weekly gym limit reached (' . $gym->ps_weekly_limit . ' max times per week).'
 			], 422);
 		}
 
-		// ✅ Check Credit Limit
-		if ($membership->m_type == 'credit') {
-			$sumCredit = M_Attandence::where('membership_id', $request->membership_id)
-				->where('gym_id', $request->gym_id)
+		// ✅ Check Credit Limit (total across all gyms for this membership)
+		$creditCost = (int) ($gym->ps_credit_limit ?? 0);
+		if ($membership->m_type === 'credit') {
+			$sumCredit = (int) M_Attandence::where('membership_id', $request->membership_id)
 				->sum('at_credit_used');
 
-			if ($sumCredit >= $membership->m_remaining_credit) {
+			if (($sumCredit + $creditCost) > (int) $membership->m_remaining_credit) {
 				return response()->json([
 					'status' => false,
 					'message' => 'Credit limit reached (' . $membership->m_remaining_credit . ' max credits).'
@@ -198,19 +223,25 @@ class C_Attandence
 		try {
 			DB::beginTransaction();
 
-			$atCheckIn = Carbon::today()->setTimeFromTimeString($request->at_check_in);
-
 			$data = M_Attandence::create([
 				'membership_id' => $request->membership_id,
 				'gym_id' => $request->gym_id,
 				'at_check_in' => $atCheckIn,
-				'at_credit_used' => $gym->ps_credit_limit,
+				'at_credit_used' => $membership->m_type === 'credit' ? $creditCost : 0,
 				'created_by' => $request->user()->id,
 				'created_at' => Carbon::now(),
 				'updated_at' => null,
 			]);
 
 			saveLogActivity($request->user()->id, 'Add', 'Attandence Data', "Add Attandence:\n" . json_encode($data, JSON_PRETTY_PRINT));
+
+			sendUserNotification(
+				(int) $membership->user_id,
+				'Check-in Berhasil',
+				'Anda berhasil check-in pada ' . $atCheckIn->format('d M Y H:i') . '. Selamat berlatih!',
+				'attendance',
+				(int) $request->user()->id
+			);
 
 			DB::commit();
 			return response()->json([
@@ -374,6 +405,13 @@ class C_Attandence
 				'status' => false,
 				'message' => 'Forbidden, Data not found!',
 			]);
+		}
+
+		if ($data->at_check_out !== null) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Attendance already checked out.',
+			], 422);
 		}
 
 		try {

@@ -255,9 +255,10 @@ class C_GymStaff
 			]);
 		}
 
-		// ✅ Check Data Exist By user_id and gym_id
+		// ✅ Check Data Exist By user_id and gym_id (exclude current record)
 		$exists = M_GymStaff::where('user_id', $request->user_id)
 			->where('gym_id', $request->gym_id)
+			->where('id', '!=', $id)
 			->exists();
 
 		if ($exists) {

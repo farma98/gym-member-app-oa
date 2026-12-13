@@ -75,7 +75,7 @@ class C_Province
 	 */
 	public function store(Request $request)
 	{
-		checkAccess('md_province', 'a_update');
+		checkAccess('md_province', 'a_create');
 
 		$validator = $this->validationData($request);
 

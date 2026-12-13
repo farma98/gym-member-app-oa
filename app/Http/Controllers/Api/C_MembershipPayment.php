@@ -17,10 +17,14 @@ use chillerlan\QRCode\QROptions;
 
 class C_MembershipPayment
 {
-	public function __construct(Request $request)
+	public function __construct()
 	{
 		$this->M_MembershipPayment = new M_MembershipPayment();
-		$this->user = $request->user();
+	}
+
+	private function currentUser()
+	{
+		return request()->user();
 	}
 
 	public function index(Request $request)
@@ -29,13 +33,11 @@ class C_MembershipPayment
 		$perPage = $request->get('per_page', 10);
 		$page    = $request->get('page', 1);
 
-		// ✅ Query base
-		if ($this->user->id == 1) {
-			// Superadmin → all data
+		// Query base
+		if (isAdminRole($this->currentUser())) {
 			$query = $this->M_MembershipPayment->getAllDataApi();
 		} else {
-			// Customer → self data
-			$query = $this->M_MembershipPayment->getDataByUserIdApi($this->user->id);
+			$query = $this->M_MembershipPayment->getDataByUserIdApi($this->currentUser()->id);
 		}
 
 		// ✅ Paginate
@@ -120,10 +122,9 @@ class C_MembershipPayment
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization: Admin bebas, Customer hanya data miliknya sendiri
+		$ownerId = $data->user_id ?? $data->created_by;
+		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -189,21 +190,20 @@ class C_MembershipPayment
 
 		$data = $query->first();
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
-			return response()->json([
-				'status'  => false,
-				'message' => 'Forbidden access.'
-			], 403);
-		}
-
 		if (!$data) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Data not found.'
 			], 404);
+		}
+
+		// Authorization
+		$ownerId = $data->user_id ?? $data->created_by;
+		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Forbidden access.'
+			], 403);
 		}
 
 		return response()->json([
@@ -251,24 +251,23 @@ class C_MembershipPayment
 			], 400);
 		}
 
-		// ✅ Get data
-		$data = M_MembershipPayment::find($id);
-
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
-			return response()->json([
-				'status'  => false,
-				'message' => 'Forbidden access.'
-			], 403);
-		}
+		// Get data with membership owner
+		$data = M_MembershipPayment::with('membership')->find($id);
 
 		if (!$data) {
 			return response()->json([
 				'status' => false,
 				'message' => 'Data not found.'
 			], 404);
+		}
+
+		// Authorization
+		$ownerId = $data->membership->user_id ?? $data->created_by;
+		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Forbidden access.'
+			], 403);
 		}
 
 		// ✅ Validation
@@ -295,7 +294,7 @@ class C_MembershipPayment
 			$updateData = [
 				'mp_payment_date' => $request->mp_payment_date,
 				'mp_note'         => $request->mp_note,
-				'updated_by'      => $this->user->id,
+				'updated_by'      => $this->currentUser()->id,
 				'updated_at'      => now(),
 			];
 
@@ -345,10 +344,11 @@ class C_MembershipPayment
 			], 400);
 		}
 
-		// ✅ Get data payment (field minimal)
-		$data = DB::table('tbl_membership_payments')
-			->where('id', $id)
-			->select('id', 'mp_status')
+		// Get data payment with owner
+		$data = DB::table('tbl_membership_payments as mp')
+			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
+			->where('mp.id', $id)
+			->select('mp.id', 'mp.mp_status', 'mp.created_by', 'm.user_id')
 			->first();
 
 		if (!$data) {
@@ -358,10 +358,9 @@ class C_MembershipPayment
 			], 404);
 		}
 
-		// ✅ Authorization:
-		// Superadmin (id = 1) → free
-		// Customer → just data self
-		if ($this->user->id !== 1 && $data->created_by !== $this->user->id) {
+		// Authorization
+		$ownerId = $data->user_id ?? $data->created_by;
+		if (!isAdminRole($this->currentUser()) && (int) $ownerId !== (int) $this->currentUser()->id) {
 			return response()->json([
 				'status'  => false,
 				'message' => 'Forbidden access.'
@@ -380,7 +379,15 @@ class C_MembershipPayment
 
 	public function confirm(Request $request, $idEncrypted)
 	{
-		// ✅ Decrypt Membership ID
+		// Hanya Admin/Owner yang boleh mengonfirmasi pembayaran
+		if (!isAdminRole($this->currentUser())) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Forbidden access. Admin privileges required.'
+			], 403);
+		}
+
+		// Decrypt Payment ID
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -390,7 +397,7 @@ class C_MembershipPayment
 			], 400);
 		}
 
-		// ✅ Validation (API Style)
+		// Validation (API Style)
 		$request->validate([
 			'mp_status' => 'required|in:pending,failed,completed',
 		]);
@@ -398,17 +405,8 @@ class C_MembershipPayment
 		try {
 			DB::beginTransaction();
 
-			// ✅ Membership
-			$membership = M_Membership::find($id);
-			if (!$membership) {
-				return response()->json([
-					'status'  => false,
-					'message' => 'Membership not found.'
-				], 404);
-			}
-
-			// ✅ Membership Payment
-			$membershipPayment = M_MembershipPayment::where('membership_id', $id)->first();
+			// Membership Payment
+			$membershipPayment = M_MembershipPayment::find($id);
 			if (!$membershipPayment) {
 				return response()->json([
 					'status'  => false,
@@ -416,14 +414,23 @@ class C_MembershipPayment
 				], 404);
 			}
 
-			// ✅ Update payment status
+			// Membership
+			$membership = M_Membership::with('plan')->find($membershipPayment->membership_id);
+			if (!$membership) {
+				return response()->json([
+					'status'  => false,
+					'message' => 'Membership not found.'
+				], 404);
+			}
+
+			// Update payment status
 			$membershipPayment->update([
 				'mp_status'  => $request->mp_status,
-				'updated_by' => $this->user->id,
+				'updated_by' => $this->currentUser()->id,
 				'updated_at' => now(),
 			]);
 
-			// ✅ Mapping status
+			// Mapping status
 			$m_status = match ($request->mp_status) {
 				'pending'   => 'pending',
 				'failed'    => 'failed',
@@ -432,27 +439,23 @@ class C_MembershipPayment
 			};
 
 			$dataUpdate = [
-				'm_status'     => $m_status,
-				'updated_by'   => $this->user->id,
-				'updated_at'   => now(),
+				'm_status'   => $m_status,
+				'updated_by' => $this->currentUser()->id,
+				'updated_at' => now(),
 			];
 
-			// ✅ Completed → Generate token & QR
+			// Completed → Generate token & QR
 			if ($m_status === 'completed') {
-
 				$token = $membership->m_token ?: Str::uuid()->toString();
 
 				$startDate = now();
-				$endDate   = now()->addMonth();
-
-				$qrFolder = public_path('uploads/qrcode');
-				if (!file_exists($qrFolder)) {
-					mkdir($qrFolder, 0755, true);
+				if ($membership->m_type === 'duration') {
+					$months = (int) ($membership->plan->pl_duration_month ?? 1);
+					$endDate = $startDate->copy()->addMonths(max($months, 1));
+				} else {
+					$validDays = (int) ($membership->m_valid_day ?: ($membership->plan->pl_valid_day ?? 30));
+					$endDate = $startDate->copy()->addDays(max($validDays, 1));
 				}
-
-				$filename     = 'member_' . $membership->id . '_' . Str::random(8) . '.png';
-				$fullPath     = $qrFolder . '/' . $filename;
-				$relativePath = 'uploads/qrcode/' . $filename;
 
 				$options = new QROptions([
 					'version'     => 5,
@@ -465,25 +468,54 @@ class C_MembershipPayment
 				$qrcode    = new QRCode($options);
 				$imageData = $qrcode->render($token);
 
-				file_put_contents($fullPath, $imageData);
+				Storage::disk('public')->makeDirectory('uploads/qrcode');
+				$filename     = 'member_' . $membership->id . '_' . Str::random(8) . '.png';
+				$relativePath = 'uploads/qrcode/' . $filename;
+				Storage::disk('public')->put($relativePath, $imageData);
+
+				if ($membership->m_qrcode_path && $membership->m_qrcode_path !== $relativePath) {
+					deleteSinglePhoto($membership->m_qrcode_path);
+				}
 
 				$dataUpdate += [
-					'm_start_date'      => $startDate,
-					'm_end_date'        => $endDate,
-					'm_qrcode_path'     => $relativePath,
-					'm_qrcode_base64'   => 'data:image/png;base64,' . base64_encode($imageData),
-					'm_token'           => $token,
+					'm_start_date'    => $startDate,
+					'm_end_date'      => $endDate,
+					'm_qrcode_path'   => $relativePath,
+					'm_qrcode_base64' => 'data:image/png;base64,' . base64_encode($imageData),
+					'm_token'         => $token,
 				];
 			}
 
-			// ✅ Pending / Failed → Reset dates
+			// Pending / Failed → Reset dates
 			if (in_array($m_status, ['pending', 'failed'])) {
 				$dataUpdate['m_start_date'] = null;
 				$dataUpdate['m_end_date']   = null;
 			}
 
-			// ✅ Update membership
+			// Update membership
+			$previousStatus = $membership->m_status;
 			$membership->update($dataUpdate);
+
+			if ($m_status === 'completed') {
+				recordProfitTransactionsForPayment($membershipPayment, $membership, (int) $this->currentUser()->id);
+				if ($previousStatus !== 'completed') {
+					sendUserNotification(
+						(int) $membership->user_id,
+						'Pembayaran Dikonfirmasi',
+						"Membership {$membership->m_name} Anda telah aktif hingga " . ($endDate ? $endDate->format('d M Y') : '-') . '. QR Code siap digunakan.',
+						'payment',
+						(int) $this->currentUser()->id
+					);
+				}
+			} elseif ($m_status === 'failed' && $previousStatus !== 'failed') {
+				sendUserNotification(
+					(int) $membership->user_id,
+					'Pembayaran Ditolak',
+					"Pembayaran untuk paket {$membership->m_name} berstatus gagal. Silakan periksa bukti pembayaran atau hubungi admin.",
+					'payment',
+					(int) $this->currentUser()->id
+				);
+			}
 
 			DB::commit();
 
@@ -491,12 +523,12 @@ class C_MembershipPayment
 				'status'  => true,
 				'message' => 'Membership status updated successfully.',
 				'data'    => [
-					'membership_id' => $idEncrypted,
+					'membership_id' => encrypt($membership->id),
 					'status'        => $membership->m_status,
 					'start_date'    => $membership->m_start_date,
 					'end_date'      => $membership->m_end_date,
 					'qrcode'        => $membership->m_qrcode_path
-						? asset($membership->m_qrcode_path)
+						? asset('storage/' . $membership->m_qrcode_path)
 						: null,
 				]
 			], 200);

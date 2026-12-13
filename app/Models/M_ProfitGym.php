@@ -23,7 +23,7 @@ class M_ProfitGym extends Model
 		'ps_app_flat_fee',
 		'ps_gym_percentage',
 		'ps_gym_flat_fee',
-		'ps_status',
+		'ps_is_active',
 		'ps_daily_limit',
 		'ps_weekly_limit',
 		'ps_credit_limit',
@@ -72,7 +72,7 @@ class M_ProfitGym extends Model
 	 */
 	public function transactionProfits()
 	{
-		return $this->hasMany(M_ProfitGym::class, 'profit_gym_id');
+		return $this->hasMany(M_ProfitTransaction::class, 'profit_gym_id');
 	}
 
 	public function getAllData()

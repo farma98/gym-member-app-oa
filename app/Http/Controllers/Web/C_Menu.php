@@ -24,6 +24,8 @@ class C_Menu
 	 */
 	public function index(Request $request)
 	{
+		checkAccess('md_setting_menu', 'a_read');
+
 		$user = $this->user;
 
 		$data['title'] = 'Menu Data Setting';
@@ -115,6 +117,8 @@ class C_Menu
 	 */
 	public function store(Request $request)
 	{
+		checkAccess('md_setting_menu', 'a_create');
+
 		$validator = $this->validationData($request);
 
 		if ($validator->fails()) {
@@ -162,7 +166,9 @@ class C_Menu
 				];
 			}
 
-			DB::table('tbl_accesses')->insert($roleInsert);
+			if (!empty($roleInsert)) {
+				DB::table('tbl_accesses')->insert($roleInsert);
+			}
 
 			DB::commit();
 			return response()->json([
@@ -192,6 +198,8 @@ class C_Menu
 	 */
 	public function edit($idEncrypted)
 	{
+		checkAccess('md_setting_menu', 'a_update');
+
 		try {
 			$id = Crypt::decrypt($idEncrypted);
 		} catch (DecryptException $e) {
@@ -223,6 +231,8 @@ class C_Menu
 	 */
 	public function update(Request $request, $id)
 	{
+		checkAccess('md_setting_menu', 'a_update');
+
 		$data = M_Menu::find($id);
 
 		if (!$data) {
@@ -263,8 +273,8 @@ class C_Menu
 			saveLogActivity(
 				$request->user()->id,
 				'Update',
-				'Role Data',
-				"Update Role ID: {$id}\n" .
+				'Menu Data',
+				"Update Menu ID: {$id}\n" .
 					"Before:\n" . json_encode($before, JSON_PRETTY_PRINT) . "\n\n" .
 					"After:\n" . json_encode($after, JSON_PRETTY_PRINT)
 			);
@@ -306,6 +316,8 @@ class C_Menu
 	 */
 	public function destroy(Request $request, $id)
 	{
+		checkAccess('md_setting_menu', 'a_delete');
+
 		try {
 			$id = Crypt::decrypt($id);
 		} catch (DecryptException $e) {
@@ -331,8 +343,8 @@ class C_Menu
 			saveLogActivity(
 				$request->user()->id,
 				'Delete',
-				'Role Data',
-				"Delete Role:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
+				'Menu Data',
+				"Delete Menu:\n" . json_encode($oldData, JSON_PRETTY_PRINT)
 			);
 
 			$data->delete();

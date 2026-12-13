@@ -121,7 +121,7 @@ class C_PlanGym
 	 */
 	public function store(Request $request)
 	{
-		checkAccess('md_package_gym', 'a_update');
+		checkAccess('md_package_gym', 'a_create');
 
 		$check = M_PlanGym::where('plan_id', $request->plan_id)->where('gym_id', $request->gym_id)->first();
 
@@ -262,6 +262,24 @@ class C_PlanGym
 			]);
 		}
 
+		$validator = $this->validationData($request);
+
+		if ($validator->fails()) {
+			return response()->json(['status' => false, 'errors' => $validator->errors()]);
+		}
+
+		$exists = M_PlanGym::where('plan_id', $request->plan_id)
+			->where('gym_id', $request->gym_id)
+			->where('id', '!=', $id)
+			->exists();
+
+		if ($exists) {
+			return response()->json([
+				'status' => false,
+				'message' => 'Data already exists.'
+			]);
+		}
+
 		try {
 			DB::beginTransaction();
 
@@ -270,7 +288,7 @@ class C_PlanGym
 
 			$data->update([
 				'plan_id' => $request->plan_id,
-				'province_id' => $request->province_id,
+				'gym_id' => $request->gym_id,
 				'pg_is_active' => $request->pg_is_active,
 				'updated_by' => $request->user()->id,
 				'updated_at' => Carbon::now(),

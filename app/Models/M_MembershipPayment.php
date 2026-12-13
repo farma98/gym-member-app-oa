@@ -91,12 +91,49 @@ class M_MembershipPayment extends Model
 	public function getDetailDataById($id)
 	{
 		return DB::table('tbl_membership_payments as mp')
-			->select('mp.id', 'mp.mp_payment_date', 'mp.mp_amount', 'mp.mp_status', 'u.name', 'mp.mp_name', 'm.m_type', 'pm.pm_name')
+			->select('mp.id', 'mp.membership_id', 'mp.payment_method_id', 'mp.mp_payment_date', 'mp.mp_amount', 'mp.mp_status', 'mp.mp_note', 'mp.mp_proof_image', 'u.name', 'mp.mp_name', 'm.m_type', 'pm.pm_name')
 			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
 			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
 			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
 			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
 			->where('mp.id', $id)
 			->first();
+	}
+
+	public function getAllDataApi()
+	{
+		return DB::table('tbl_membership_payments as mp')
+			->select(
+				'mp.id',
+				'mp.membership_id',
+				'mp.payment_method_id',
+				'mp.mp_payment_date',
+				'mp.mp_amount',
+				'mp.mp_status',
+				'mp.mp_note',
+				'mp.mp_name',
+				'mp.mp_proof_image',
+				'mp.created_by',
+				'mp.created_at',
+				'm.user_id',
+				'm.m_type',
+				'm.m_qrcode_path',
+				'u.name',
+				'pm.pm_name'
+			)
+			->leftJoin('tbl_memberships as m', 'mp.membership_id', '=', 'm.id')
+			->leftJoin('tbl_payment_methods as pm', 'mp.payment_method_id', '=', 'pm.id')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->orderBy('mp.created_at', 'desc');
+	}
+
+	public function getDataByUserIdApi($userId)
+	{
+		return $this->getAllDataApi()->where('m.user_id', $userId);
+	}
+
+	public function getDetailDataByIdApi($id)
+	{
+		return $this->getAllDataApi()->where('mp.id', $id);
 	}
 }

@@ -90,7 +90,7 @@ class C_PaymentMethod
 	 */
 	public function store(Request $request)
 	{
-		checkAccess('md_payment_method', 'a_update');
+		checkAccess('md_payment_method', 'a_create');
 
 		$validator = $this->validationData($request);
 

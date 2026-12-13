@@ -346,8 +346,8 @@ class C_GymReview
 			abort(404);
 		}
 
-		$data = DB::table('tbl_gym_reviews')->where('id', $id)->first();
-		$photos = DB::table('tbl_gym_review_photos')->where('gym_review_id', $id)->get();
+		$data = M_GymReview::find($id);
+		$photos = M_GymReviewPhoto::where('gym_review_id', $id)->get();
 
 		if (!$data) {
 			return response()->json([
@@ -372,7 +372,7 @@ class C_GymReview
 			// Delete Photo if exists
 			deleteMultiplePhotos($photos, 'grp_photo');
 
-			$photos->delete();
+			M_GymReviewPhoto::where('gym_review_id', $id)->delete();
 			$data->delete();
 
 			DB::commit();

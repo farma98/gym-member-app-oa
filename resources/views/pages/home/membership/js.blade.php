@@ -11,7 +11,7 @@
         membershipShow: "{{ route('membership.show', ['id' => 'ID_REPLACE']) }}",
         membershipEdit: "{{ route('membership.edit', ['id' => 'ID_REPLACE']) }}",
         membershipStatus: "{{ route('membership.status', ['id' => 'ID_REPLACE']) }}",
-        membershipDestroy: "{{ route('user.destroy', ['id' => 'ID_REPLACE']) }}",
+        membershipDestroy: "{{ route('membership.destroy', ['id' => 'ID_REPLACE']) }}",
     };
 </script>
 

@@ -177,9 +177,9 @@ document.addEventListener("alpine:init", () => {
             };
             this.errors = {};
 
-            if (this.gymSelect) {
-                this.gymSelect.clear();
-                this.gymSelect.clearOptions();
+            if (this.planSelect) {
+                this.planSelect.clear();
+                this.planSelect.clearOptions();
             }
             if (this.gymSelect) {
                 this.gymSelect.clear();
@@ -255,7 +255,7 @@ document.addEventListener("alpine:init", () => {
                 document.getElementById("detail-name").textContent =
                     data.pl_name ?? "-";
                 document.getElementById("detail-type").innerHTML =
-                    data.pl_type == 1
+                    data.pl_type == "credit"
                         ? '<span class="badge bg-success">CREDIT</span>'
                         : '<span class="badge bg-danger">DURATION</span>';
                 document.getElementById("detail-description").textContent =

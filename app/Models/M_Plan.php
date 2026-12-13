@@ -35,7 +35,7 @@ class M_Plan extends Model
 	protected $casts = [
 		'pl_visit' => 'integer',
 		'pl_credit_amount' => 'integer',
-		'pl_duration_month',
+		'pl_duration_month' => 'integer',
 		'pl_valid_day' => 'integer',
 		'pl_price' => 'integer',
 		'pl_is_active' => 'boolean',

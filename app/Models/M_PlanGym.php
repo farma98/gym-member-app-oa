@@ -72,7 +72,19 @@ class M_PlanGym extends Model
 		return DB::table('tbl_plan_gyms as pg')
 			->leftJoin('tbl_plans as pl', 'pg.plan_id', '=', 'pl.id')
 			->leftJoin('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
-			->select('pg.*', 'g.g_name', 'pl.*')
+			->select(
+				'pg.*',
+				'g.g_name',
+				'pl.pl_name',
+				'pl.pl_type',
+				'pl.pl_description',
+				'pl.pl_visit',
+				'pl.pl_credit_amount',
+				'pl.pl_duration_month',
+				'pl.pl_valid_day',
+				'pl.pl_price',
+				'pl.pl_is_active'
+			)
 			->where('pg.id', $id)->first();
 	}
 }

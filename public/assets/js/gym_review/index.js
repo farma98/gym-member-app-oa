@@ -60,17 +60,14 @@ document.addEventListener("alpine:init", () => {
                         return;
                     }
 
-                    const url =
-                        appRoutes.gymSelect.replace(
-                            "ID_REPLACE",
-                            membership_id
-                        ) +
-                        (query.length
-                            ? `?search=${encodeURIComponent(query)}`
-                            : "");
+                    let url = appRoutes.gymSelect.replace(
+                        "ID_REPLACE",
+                        membership_id
+                    );
 
-                    if (query.length > 0)
+                    if (query.length > 0) {
                         url += `?search=${encodeURIComponent(query)}`;
+                    }
 
                     fetch(url)
                         .then((res) => res.json())
