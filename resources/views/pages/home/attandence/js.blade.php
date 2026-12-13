@@ -1,4 +1,4 @@
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <script>
     window.appRoutes = {
@@ -6,6 +6,7 @@
         gymSelect: "{{ route('gym.selectGymByMembershipById', ['membership_id' => 'ID_REPLACE']) }}",
         attandenceList: "{{ route('attandence') }}",
         attandenceStore: "{{ route('attandence.store') }}",
+        attandenceScanVerify: "{{ route('attandence.scanVerify') }}",
         attandenceUpdate: "{{ route('attandence.update', ['id' => 'ID_REPLACE']) }}",
         attandenceShow: "{{ route('attandence.show', ['id' => 'ID_REPLACE']) }}",
         attandenceEdit: "{{ route('attandence.edit', ['id' => 'ID_REPLACE']) }}",

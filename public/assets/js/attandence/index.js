@@ -15,6 +15,14 @@ document.addEventListener("alpine:init", () => {
         },
         membershipSelect: null,
         gymSelect: null,
+        qrScanner: null,
+        qrCameraActive: false,
+        scanToken: "",
+        scanError: "",
+        scanResult: null,
+        scanGymId: "",
+        isVerifyingQr: false,
+        isSubmittingScan: false,
 
         init() {
             if (this.membershipSelect) {
@@ -441,6 +449,133 @@ document.addEventListener("alpine:init", () => {
                 .forEach((el) => el.remove());
             document.body.classList.remove("modal-open");
             document.body.style.removeProperty("padding-right");
+        },
+
+        openScanModal() {
+            this.scanToken = "";
+            this.scanError = "";
+            this.scanResult = null;
+            this.scanGymId = "";
+            bootstrap.Modal.getOrCreateInstance(
+                document.getElementById("modalScanQr")
+            ).show();
+        },
+
+        async closeScanModal() {
+            await this.stopQrCamera();
+            const modalEl = document.getElementById("modalScanQr");
+            const modalInstance = bootstrap.Modal.getInstance(modalEl);
+            if (modalInstance) modalInstance.hide();
+        },
+
+        async startQrCamera() {
+            this.scanError = "";
+            if (typeof Html5Qrcode === "undefined") {
+                this.scanError = "Library kamera QR gagal dimuat. Gunakan input token manual.";
+                return;
+            }
+            try {
+                this.qrScanner = new Html5Qrcode("qr-reader");
+                await this.qrScanner.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 200, height: 200 } },
+                    (decodedText) => {
+                        this.scanToken = decodedText;
+                        this.stopQrCamera();
+                        this.verifyQrToken();
+                    }
+                );
+                this.qrCameraActive = true;
+            } catch (e) {
+                this.scanError = "Tidak dapat mengakses kamera. Pastikan izin kamera aktif atau ketik token manual.";
+            }
+        },
+
+        async stopQrCamera() {
+            if (this.qrScanner && this.qrCameraActive) {
+                try {
+                    await this.qrScanner.stop();
+                    await this.qrScanner.clear();
+                } catch (e) {}
+            }
+            this.qrCameraActive = false;
+        },
+
+        async verifyQrToken() {
+            if (!this.scanToken.trim()) {
+                this.scanError = "Masukkan atau scan token QR terlebih dahulu.";
+                return;
+            }
+            this.isVerifyingQr = true;
+            this.scanError = "";
+            this.scanResult = null;
+            this.scanGymId = "";
+
+            try {
+                const res = await fetch(appRoutes.attandenceScanVerify, {
+                    method: "POST",
+                    headers: {
+                        "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content,
+                        "Content-Type": "application/json",
+                        Accept: "application/json",
+                    },
+                    body: JSON.stringify({ token: this.scanToken.trim() }),
+                });
+                const json = await res.json();
+                this.isVerifyingQr = false;
+
+                if (json.status) {
+                    this.scanResult = json.data;
+                    if (json.data.gyms && json.data.gyms.length === 1) {
+                        this.scanGymId = json.data.gyms[0].id;
+                    }
+                    toastr.success(json.message, "QR Valid");
+                } else {
+                    this.scanError = json.message || "QR Code tidak valid.";
+                }
+            } catch (e) {
+                this.isVerifyingQr = false;
+                this.scanError = "Gagal memverifikasi QR Code.";
+            }
+        },
+
+        async confirmScanCheckIn() {
+            if (!this.scanResult || !this.scanGymId) return;
+            this.isSubmittingScan = true;
+            this.scanError = "";
+
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, "0");
+            const mm = String(now.getMinutes()).padStart(2, "0");
+
+            try {
+                const res = await fetch(appRoutes.attandenceStore, {
+                    method: "POST",
+                    headers: {
+                        "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content,
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        Accept: "application/json",
+                    },
+                    body: new URLSearchParams({
+                        membership_id: this.scanResult.membership_id,
+                        gym_id: this.scanGymId,
+                        at_check_in: `${hh}:${mm}`,
+                    }),
+                });
+                const json = await res.json();
+                this.isSubmittingScan = false;
+
+                if (json.status) {
+                    toastr.success("Check-in berhasil dicatat!", "Success");
+                    this.closeScanModal();
+                    this.table.ajax.reload(null, false);
+                } else {
+                    this.scanError = json.message || "Check-in ditolak.";
+                }
+            } catch (e) {
+                this.isSubmittingScan = false;
+                this.scanError = "Terjadi kesalahan server saat check-in.";
+            }
         },
     }));
 });

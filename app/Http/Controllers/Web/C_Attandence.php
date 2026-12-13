@@ -505,6 +505,111 @@ class C_Attandence
 		}
 	}
 
+	/**
+	 * Verify QR Code token and return member + eligible gyms for instant check-in.
+	 */
+	public function scanVerify(Request $request)
+	{
+		checkAccess('gym_attandence', 'a_create');
+
+		$validator = Validator::make($request->all(), [
+			'token' => 'required|string',
+		], [
+			'token.required' => 'QR Token wajib diisi.',
+		]);
+
+		if ($validator->fails()) {
+			return response()->json([
+				'status' => false,
+				'errors' => $validator->errors(),
+			], 422);
+		}
+
+		$token = trim((string) $request->token);
+
+		$membership = DB::table('tbl_memberships as m')
+			->leftJoin('tbl_users as u', 'm.user_id', '=', 'u.id')
+			->leftJoin('tbl_plans as p', 'm.plan_id', '=', 'p.id')
+			->select(
+				'm.id',
+				'm.user_id',
+				'm.plan_id',
+				'm.m_name',
+				'm.m_type',
+				'm.m_start_date',
+				'm.m_end_date',
+				'm.m_remaining_credit',
+				'm.m_remaining_duration',
+				'm.m_status',
+				'u.name as member_name',
+				'u.email as member_email',
+				'u.phone as member_phone',
+				'p.pl_name',
+				'p.pl_type'
+			)
+			->where('m.m_token', $token)
+			->first();
+
+		if (!$membership) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'QR Code tidak valid atau token tidak ditemukan.',
+			], 404);
+		}
+
+		if ($membership->m_status !== 'completed') {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Membership belum aktif (status: ' . strtoupper($membership->m_status) . ').',
+			], 422);
+		}
+
+		if ($membership->m_end_date && Carbon::now()->startOfDay()->gt(Carbon::parse($membership->m_end_date)->endOfDay())) {
+			return response()->json([
+				'status'  => false,
+				'message' => 'Membership sudah kedaluwarsa pada ' . Carbon::parse($membership->m_end_date)->translatedFormat('d F Y') . '.',
+			], 422);
+		}
+
+		$usedCredit = (int) M_Attandence::where('membership_id', $membership->id)->sum('at_credit_used');
+		$remainingCredit = max(((int) $membership->m_remaining_credit) - $usedCredit, 0);
+
+		$gyms = DB::table('tbl_plan_gyms as pg')
+			->join('tbl_gyms as g', 'pg.gym_id', '=', 'g.id')
+			->leftJoin('tbl_profit_gyms as ps', 'pg.id', '=', 'ps.plan_gym_id')
+			->where('pg.plan_id', $membership->plan_id)
+			->where('pg.pg_is_active', 1)
+			->where('g.g_is_active', 1)
+			->select(
+				'g.id',
+				'g.g_name',
+				'ps.ps_daily_limit',
+				'ps.ps_weekly_limit',
+				'ps.ps_credit_limit'
+			)
+			->orderBy('g.g_name')
+			->get();
+
+		return response()->json([
+			'status'  => true,
+			'message' => 'QR Code valid! Silakan pilih gym untuk check-in.',
+			'data'    => [
+				'membership_id'    => $membership->id,
+				'member_name'      => $membership->member_name,
+				'member_email'     => $membership->member_email,
+				'member_phone'     => $membership->member_phone,
+				'plan_name'        => $membership->m_name ?: $membership->pl_name,
+				'plan_type'        => $membership->m_type ?: $membership->pl_type,
+				'start_date'       => $membership->m_start_date ? Carbon::parse($membership->m_start_date)->translatedFormat('d M Y') : '-',
+				'valid_until'      => $membership->m_end_date ? Carbon::parse($membership->m_end_date)->translatedFormat('d M Y') : '-',
+				'total_credit'     => (int) $membership->m_remaining_credit,
+				'used_credit'      => $usedCredit,
+				'remaining_credit' => $remainingCredit,
+				'gyms'             => $gyms,
+			],
+		], 200);
+	}
+
 	private function validationData(Request $request)
 	{
 		return Validator::make($request->all(), [
