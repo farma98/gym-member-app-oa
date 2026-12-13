@@ -8,6 +8,7 @@ class C_Profile
 {
 	public function index(Request $request)
 	{
-		return response()->json($request->user());
+		$user = $request->user()?->load(['province', 'city', 'role']);
+		return response()->json($user);
 	}
 }

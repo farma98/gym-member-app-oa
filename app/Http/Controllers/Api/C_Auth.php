@@ -33,7 +33,7 @@ class C_Auth
 		}
 
 		// 2). Find User
-		$user = M_User::with(['province', 'city'])
+		$user = M_User::with(['province', 'city', 'role'])
 			->where('email', $request->email)
 			->first();
 
@@ -113,7 +113,7 @@ class C_Auth
 			'message' => 'Login successfully!',
 			'data'    => [
 				'token' => $token,
-				'user'  => $user->fresh(['province', 'city'])
+				'user'  => $user->fresh(['province', 'city', 'role'])
 			]
 		], 200);
 	}
