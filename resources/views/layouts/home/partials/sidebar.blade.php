@@ -91,6 +91,14 @@
                 </a>
             </li>
         @endif
+        @if (isAllowedAccess('gym_notification', 'a_read'))
+            <li class="menu-item {{ $page == 'notification' ? 'active' : '' }}">
+                <a href="{{ route('notification') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-bell"></i>
+                    <div data-i18n="Notification">Notification <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                </a>
+            </li>
+        @endif
 
         @if (isAllowedAccess('md_province', 'a_read') || isAllowedAccess('md_city', 'a_read'))
             <li class="menu-header small text-uppercase"><span class="menu-header-text">Master Data</span></li>
@@ -147,7 +155,8 @@
         <li class="menu-item {{ $submenu == 'package' ? 'open' : '' }}">
             @if (isAllowedAccess('md_package_plan', 'a_read') ||
                     isAllowedAccess('md_package_gym', 'a_read') ||
-                    isAllowedAccess('md_gym_profit', 'a_read'))
+                    isAllowedAccess('md_gym_profit', 'a_read') ||
+                    isAllowedAccess('md_profit_transaction', 'a_read'))
                 <a href="#" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-folder"></i>
                     <div data-i18n="Package">Package</div>
@@ -172,6 +181,13 @@
                     <li class="menu-item {{ $page == 'profit_gym' ? 'active' : '' }}">
                         <a href="{{ route('profit_gym') }}" class="menu-link">
                             <div data-i18n="Profit">Profit <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
+                        </a>
+                    </li>
+                @endif
+                @if (isAllowedAccess('md_profit_transaction', 'a_read'))
+                    <li class="menu-item {{ $page == 'profit_transaction' ? 'active' : '' }}">
+                        <a href="{{ route('profit_transaction') }}" class="menu-link">
+                            <div data-i18n="Profit Transaction">Profit Transaction <i class="menu-icon tf-icons bx bx-badge-check"></i></div>
                         </a>
                     </li>
                 @endif

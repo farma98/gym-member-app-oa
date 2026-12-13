@@ -8,14 +8,17 @@ use App\Http\Controllers\Web\C_Dashboard;
 use App\Http\Controllers\Web\C_Gym;
 use App\Http\Controllers\Web\C_GymReview;
 use App\Http\Controllers\Web\C_GymStaff;
+use App\Http\Controllers\Web\C_Landing;
 use App\Http\Controllers\Web\C_Membership;
 use App\Http\Controllers\Web\C_MembershipPayment;
 use App\Http\Controllers\Web\C_Menu;
+use App\Http\Controllers\Web\C_Notification;
 use App\Http\Controllers\Web\C_PaymentMethod;
 use App\Http\Controllers\Web\C_Plan;
 use App\Http\Controllers\Web\C_PlanGym;
 use App\Http\Controllers\Web\C_Profile;
 use App\Http\Controllers\Web\C_ProfitGym;
+use App\Http\Controllers\Web\C_ProfitTransaction;
 use App\Http\Controllers\Web\C_Province;
 use App\Http\Controllers\Web\C_Role;
 use App\Http\Controllers\Web\C_Setting;
@@ -29,8 +32,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 
-Route::get('/', [C_Auth::class, 'index'])->name('auth.home')->middleware(CheckLogin::class);
-Route::get('/login', [C_Auth::class, 'index'])->name('auth.home')->middleware(CheckLogin::class);
+Route::get('/', [C_Landing::class, 'index'])->name('landing');
+Route::get('/login', [C_Auth::class, 'index'])->name('login')->middleware(CheckLogin::class);
 
 Route::prefix('auth')->group(function () {
 	Route::post('/login', [C_Auth::class, 'login'])->name('auth.login');
@@ -42,17 +45,24 @@ Route::get('/ping-session', function () {
 })->middleware(['web', \App\Http\Middleware\AutoLogoutIfIdle::class]);
 
 Route::post('/auto-logout', function () {
-	$user = session('user');
+	$user = session('user') ?? Auth::user();
 	$token = Session::get('session_token');
 
 	if ($user) {
-		DB::table('tbl_employees')->where('email', $user->email)->update(['is_logged_in' => false]);
+		DB::table('tbl_users')->where('email', $user->email)->update([
+			'is_logged_in'   => false,
+			'remember_token' => null,
+		]);
 	}
 
 	// Delete Session From tbl_login_sessions When Use Token
 	if ($token) {
 		DB::table('tbl_login_sessions')->where('session_token', $token)->delete();
+	} elseif ($user) {
+		DB::table('tbl_login_sessions')->where('email', $user->email)->delete();
 	}
+
+	cookie()->queue(cookie()->forget('remember_me_token'));
 
 	Session::flush();
 	Auth::logout();
@@ -195,6 +205,22 @@ Route::group(
 			Route::delete('/destroy/{id}', [C_ProfitGym::class, 'destroy'])->name('profit_gym.destroy');
 		});
 
+		Route::prefix('profit_transaction')->group(function () {
+			Route::get('/', [C_ProfitTransaction::class, 'index'])->name('profit_transaction');
+			Route::get('/show/{id}', [C_ProfitTransaction::class, 'show'])->name('profit_transaction.show');
+			Route::get('/status/{id}', [C_ProfitTransaction::class, 'status'])->name('profit_transaction.status');
+			Route::put('/confirm/{id}', [C_ProfitTransaction::class, 'confirm'])->name('profit_transaction.confirm');
+			Route::delete('/destroy/{id}', [C_ProfitTransaction::class, 'destroy'])->name('profit_transaction.destroy');
+		});
+
+		Route::prefix('notification')->group(function () {
+			Route::get('/', [C_Notification::class, 'index'])->name('notification');
+			Route::post('/store', [C_Notification::class, 'store'])->name('notification.store');
+			Route::get('/show/{id}', [C_Notification::class, 'show'])->name('notification.show');
+			Route::post('/read/{id}', [C_Notification::class, 'markRead'])->name('notification.read');
+			Route::delete('/destroy/{id}', [C_Notification::class, 'destroy'])->name('notification.destroy');
+		});
+
 		Route::prefix('payment_method')->group(function () {
 			Route::get('/', [C_PaymentMethod::class, 'index'])->name('payment_method');
 			Route::post('/store', [C_PaymentMethod::class, 'store'])->name('payment_method.store');
@@ -252,14 +278,6 @@ Route::group(
 		Route::prefix('profile')->group(function () {
 			Route::get('/', [C_Profile::class, 'index'])->name('profile');
 			Route::get('/historyMembership', [C_Profile::class, 'historyMembership'])->name('profile.historyMembership');
-		});
-
-		Route::prefix('plan_gym')->group(function () {
-			Route::get('/', [C_PlanGym::class, 'index'])->name('plan_gym');
-			Route::post('/store', [C_PlanGym::class, 'store'])->name('plan_gym.store');
-			Route::get('/edit/{id}', [C_PlanGym::class, 'edit'])->name('plan_gym.edit');
-			Route::put('/update/{id}', [C_PlanGym::class, 'update'])->name('plan_gym.update');
-			Route::delete('/destroy/{id}', [C_PlanGym::class, 'destroy'])->name('plan_gym.destroy');
 		});
 	}
 );

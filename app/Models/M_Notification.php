@@ -4,18 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class M_Notification extends Model
 {
 	use HasFactory;
 
-	// Nama tabel jika tidak mengikuti konvensi Laravel
 	protected $table = 'tbl_notifications';
 
-	// Primary key (default 'id')
 	protected $primaryKey = 'id';
 
-	// Mass assignable fields
 	protected $fillable = [
 		'user_id',
 		'nt_title',
@@ -26,32 +24,48 @@ class M_Notification extends Model
 		'updated_by',
 	];
 
-	// Casting fields
 	protected $casts = [
 		'nt_is_read' => 'boolean',
 	];
 
-	/**
-	 * Relasi ke User penerima notifikasi
-	 */
 	public function user()
 	{
 		return $this->belongsTo(M_User::class, 'user_id');
 	}
 
-	/**
-	 * Relasi ke User yang membuat notifikasi
-	 */
 	public function creator()
 	{
 		return $this->belongsTo(M_User::class, 'created_by');
 	}
 
-	/**
-	 * Relasi ke User yang mengubah notifikasi
-	 */
 	public function updater()
 	{
 		return $this->belongsTo(M_User::class, 'updated_by');
+	}
+
+	public function getAllData()
+	{
+		return DB::table('tbl_notifications as n')
+			->leftJoin('tbl_users as u', 'n.user_id', '=', 'u.id')
+			->select('n.*', 'u.name as user_name', 'u.email as user_email')
+			->orderBy('n.id', 'desc')
+			->get();
+	}
+
+	public function getDetailDataById($id)
+	{
+		return DB::table('tbl_notifications as n')
+			->leftJoin('tbl_users as u', 'n.user_id', '=', 'u.id')
+			->leftJoin('tbl_users as c', 'n.created_by', '=', 'c.id')
+			->select('n.*', 'u.name as user_name', 'u.email as user_email', 'c.name as sender_name')
+			->where('n.id', $id)
+			->first();
+	}
+
+	public function getDataByUserIdApi(int $userId)
+	{
+		return DB::table('tbl_notifications as n')
+			->where('n.user_id', $userId)
+			->orderBy('n.id', 'desc');
 	}
 }
