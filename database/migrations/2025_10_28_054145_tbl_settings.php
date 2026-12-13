@@ -21,7 +21,7 @@ return new class extends Migration
 			$table->string('st_website')->nullable();
 			$table->string('st_description')->nullable();
 			$table->text('st_logo')->nullable();
-			$table->string('st_firebase_key')->unique();
+			$table->string('st_firebase_key')->nullable()->unique();
 
 			$table->foreignId('created_by')->constrained('tbl_users')->onDelete('cascade');
 			$table->foreignId('updated_by')->nullable()->constrained('tbl_users')->nullOnDelete();

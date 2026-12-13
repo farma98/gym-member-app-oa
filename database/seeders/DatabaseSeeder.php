@@ -18,8 +18,9 @@ class DatabaseSeeder extends Seeder
 			S_Province::class,
 			S_City::class,
 			S_User::class,
-			// S_Menu::class,
-			// S_Access::class,
+			S_Menu::class,
+			S_Access::class,
+			S_Setting::class,
 		]);
 	}
 }

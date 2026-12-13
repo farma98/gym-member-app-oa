@@ -14,8 +14,8 @@ return new class extends Migration
 		Schema::create('tbl_users', function (Blueprint $table) {
 			$table->id();
 			$table->foreignId('role_id')->constrained('tbl_roles')->onDelete('cascade');
-			$table->foreignId('province_id')->constrained('tbl_provincies')->onDelete('cascade');
-			$table->foreignId('city_id')->constrained('tbl_cities')->onDelete('cascade');
+			$table->foreignId('province_id')->nullable()->constrained('tbl_provincies')->nullOnDelete();
+			$table->foreignId('city_id')->nullable()->constrained('tbl_cities')->nullOnDelete();
 			$table->string('name', 100);
 			$table->string('username', 100);
 			$table->string('email', 150)->unique();
