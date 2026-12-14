@@ -101,8 +101,16 @@ return [
 
         /*
          * List of columns are forbidden from being searched/sorted.
+         * Use associative string keys so array_replace_recursive in Yajra
+         * DataTableAbstract::getColumnsDefinition() never overwrites these
+         * entries when addColumn() appends numeric-indexed column names.
          */
-        'blacklist' => ['password', 'remember_token', 'DT_RowIndex', 'action'],
+        'blacklist' => [
+            'password'       => 'password',
+            'remember_token' => 'remember_token',
+            'DT_RowIndex'    => 'DT_RowIndex',
+            'action'         => 'action',
+        ],
 
         /*
          * List of columns that are only allowed for search/sort.
