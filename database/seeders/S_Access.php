@@ -23,16 +23,19 @@ class S_Access extends Seeder
 
 		foreach ($roles as $role) {
 			$isAdminRole = (int) $role->r_level <= 2;
+			$isStaffRole = (int) $role->r_level === 3;
 
 			foreach ($menus as $menu) {
+				$canViewApk = $isStaffRole && $menu->a_link === 'download_apk';
+
 				DB::table('tbl_accesses')->updateOrInsert(
 					[
 						'role_id' => $role->id,
 						'menu_id' => $menu->id,
 					],
 					[
-						'a_menu'     => $isAdminRole,
-						'a_read'     => $isAdminRole,
+						'a_menu'     => $isAdminRole || $canViewApk,
+						'a_read'     => $isAdminRole || $canViewApk,
 						'a_create'   => $isAdminRole,
 						'a_update'   => $isAdminRole,
 						'a_delete'   => $isAdminRole,

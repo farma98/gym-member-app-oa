@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\C_AuditLog;
 use App\Http\Controllers\Web\C_Auth;
 use App\Http\Controllers\Web\C_City;
 use App\Http\Controllers\Web\C_Dashboard;
+use App\Http\Controllers\Web\C_DownloadApk;
 use App\Http\Controllers\Web\C_Gym;
 use App\Http\Controllers\Web\C_GymReview;
 use App\Http\Controllers\Web\C_GymStaff;
@@ -252,6 +253,13 @@ Route::group(
 		Route::prefix('audit_log')->group(function () {
 			Route::get('/', [C_AuditLog::class, 'index'])->name('audit_log');
 			Route::get('/show/{id}', [C_AuditLog::class, 'show'])->name('audit_log.show');
+		});
+
+		Route::prefix('download_apk')->group(function () {
+			Route::get('/', [C_DownloadApk::class, 'index'])->name('download_apk');
+			Route::get('/download/{filename?}', [C_DownloadApk::class, 'download'])->name('download_apk.download');
+			Route::post('/upload', [C_DownloadApk::class, 'upload'])->name('download_apk.upload');
+			Route::delete('/destroy/{filename}', [C_DownloadApk::class, 'destroy'])->name('download_apk.destroy');
 		});
 
 		Route::prefix('profile')->group(function () {

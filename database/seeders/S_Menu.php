@@ -40,6 +40,7 @@ class S_Menu extends Seeder
 			['name' => 'Setting Menu', 'link' => 'md_setting_menu'],
 			['name' => 'Setting System', 'link' => 'setting_system'],
 			['name' => 'Log History', 'link' => 'log_history'],
+			['name' => 'Download APK', 'link' => 'download_apk'],
 			['name' => 'Profile', 'link' => 'profile'],
 		];
 

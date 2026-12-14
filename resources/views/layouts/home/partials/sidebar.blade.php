@@ -183,7 +183,9 @@
             </li>
         @endif
 
-        @if (isAllowedAccess('md_management_user', 'a_read') || isAllowedAccess('md_management_role', 'a_read'))
+        @if (isAllowedAccess('md_management_user', 'a_read') ||
+                isAllowedAccess('md_management_role', 'a_read') ||
+                isAllowedAccess('download_apk', 'a_read'))
             <li class="menu-header small text-uppercase"><span class="menu-header-text">Lainnya</span></li>
         @endif
         <li class="menu-item {{ $submenu == 'management' ? 'open' : '' }}">
@@ -242,6 +244,15 @@
                     <i class="menu-icon tf-icons bx bx-crop"></i>
                     <div data-i18n="Log History">Log History
                     </div>
+                </a>
+            </li>
+        @endif
+
+        @if (isAllowedAccess('download_apk', 'a_read'))
+            <li class="menu-item {{ $page == 'download_apk' ? 'active' : '' }}">
+                <a href="{{ route('download_apk') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bxl-android"></i>
+                    <div data-i18n="Download APK">Download APK</div>
                 </a>
             </li>
         @endif

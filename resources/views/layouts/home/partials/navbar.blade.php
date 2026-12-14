@@ -168,6 +168,17 @@
                                     <small class="text-muted mb-0">Konfigurasi Sistem</small>
                                 </div>
                             </div>
+                            @if (isAllowedAccess('download_apk', 'a_read'))
+                                <div class="row row-bordered overflow-visible g-0">
+                                    <div class="dropdown-shortcuts-item col">
+                                        <span class="dropdown-shortcuts-icon bg-label-success rounded-circle mb-2">
+                                            <i class="bx bxl-android fs-4"></i>
+                                        </span>
+                                        <a href="{{ route('download_apk') }}" class="stretched-link">Download APK</a>
+                                        <small class="text-muted mb-0">Aplikasi Android GMA</small>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </li>
