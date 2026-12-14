@@ -45,15 +45,16 @@
             <div class="col-12" x-data="{ hoverRating: 0 }">
                 <label class="form-label fw-bold">Rating</label>
 
-                <div class="d-flex gap-1" style="font-size: 56px;">
-                    <template x-for="star in 5">
+                <div class="d-flex align-items-center gap-1" style="font-size: 2.25rem;">
+                    <template x-for="star in 5" :key="star">
                         <span class="cursor-pointer" @mouseover="hoverRating = star" @mouseleave="hoverRating = 0"
                             @click="form.gr_rating = star"
                             :style="{
-                                color: (hoverRating >= star || form.gr_rating >= star) ? '#ffc107' : '#e4e5e9',
-                                cursor: 'pointer'
+                                color: (hoverRating >= star || form.gr_rating >= star) ? '#f59e0b' : '#cbd5e1',
+                                cursor: 'pointer',
+                                lineHeight: '1'
                             }">
-                            ★
+                            <i class="bx" :class="(hoverRating >= star || form.gr_rating >= star) ? 'bxs-star' : 'bx-star'"></i>
                         </span>
                     </template>
                 </div>

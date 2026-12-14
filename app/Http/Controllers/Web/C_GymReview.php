@@ -57,16 +57,16 @@ class C_GymReview
 					return $row->pl_name . ' (' . $row->pl_type . ')';
 				})
 				->addColumn('rating', function ($row) {
-					$rating = (int)$row->gr_rating;
-					$stars = '';
+					$rating = max(0, min(5, (int) $row->gr_rating));
+					$stars = '<span class="d-inline-flex align-items-center gap-1" title="' . $rating . '/5">';
 
 					for ($i = 1; $i <= 5; $i++) {
 						$stars .= $i <= $rating
-							? '<span style="color:#ffc107; font-size:24px;">â˜…</span>'
-							: '<span style="color:#e4e5e9; font-size:24px;">â˜…</span>';
+							? '<i class="bx bxs-star" style="color:#f59e0b; font-size:1.15rem;"></i>'
+							: '<i class="bx bx-star" style="color:#cbd5e1; font-size:1.15rem;"></i>';
 					}
 
-					return $stars;
+					return $stars . '</span>';
 				})
 				->addColumn('date_review', function ($row) {
 					return Carbon::parse($row->date_review)->format('d M Y H:i');

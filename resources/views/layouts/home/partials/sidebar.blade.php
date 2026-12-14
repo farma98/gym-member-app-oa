@@ -9,7 +9,7 @@
                     <span class="gma-brand-badge"><i class="bx bx-dumbbell"></i></span>
                 @endif
             </span>
-            <span class="app-brand-text demo menu-text fw-bold ms-2 text-truncate" style="max-width: 150px;">{{ $appSetting->st_name ?? 'GMA' }}</span>
+            <span class="app-brand-text demo menu-text fw-bold ms-2">GMA</span>
         </a>
 
         <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">
