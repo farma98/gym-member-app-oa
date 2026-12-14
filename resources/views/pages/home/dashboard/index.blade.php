@@ -5,7 +5,7 @@
         <!-- Financial & Action Alert KPIs -->
         <div class="row mb-4">
             <div class="col-xl-3 col-md-6 col-12 mb-3 mb-xl-0">
-                <div class="card h-100 border-start border-4 border-success">
+                <div class="card h-100" style="border-left: 4px solid var(--bs-success) !important;">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
@@ -26,7 +26,7 @@
             </div>
 
             <div class="col-xl-3 col-md-6 col-12 mb-3 mb-xl-0">
-                <div class="card h-100 border-start border-4 border-primary">
+                <div class="card h-100" style="border-left: 4px solid var(--bs-primary) !important;">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
@@ -49,7 +49,7 @@
             </div>
 
             <div class="col-xl-3 col-md-6 col-12 mb-3 mb-md-0">
-                <div class="card h-100 border-start border-4 border-info">
+                <div class="card h-100" style="border-left: 4px solid var(--bs-info) !important;">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
@@ -80,7 +80,7 @@
 
             <div class="col-xl-3 col-md-6 col-12">
                 @php $pending = $data['pendingCounts'] ?? ['pending_payments' => 0, 'pending_reviews' => 0, 'pending_profits' => 0, 'total' => 0]; @endphp
-                <div class="card h-100 border-start border-4 {{ $pending['total'] > 0 ? 'border-warning' : 'border-secondary' }}">
+                <div class="card h-100" style="border-left: 4px solid var(--bs-{{ $pending['total'] > 0 ? 'warning' : 'secondary' }}) !important;">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <small class="text-muted text-uppercase fw-semibold">Perlu Tindakan</small>
@@ -134,7 +134,7 @@
                                 @endif
                             </div>
                             <div class="col-6">
-                                <img src="../../assets/img/illustrations/prize-light.png" width="140" height="150"
+                                <img src="{{ asset('assets/img/illustrations/prize-light.png') }}" width="140" height="150"
                                     class="rounded-start" alt="View Sales"
                                     data-app-light-img="illustrations/prize-light.png"
                                     data-app-dark-img="illustrations/prize-dark.png" />
@@ -297,7 +297,7 @@
                                 <template x-for="(item, index) in items" :key="index">
                                     <li class="d-flex p-1">
                                         <div class="avatar avatar-sm flex-shrink-0 me-3">
-                                            <span class="avatar-initial rounded-circle bg-labal-primary">
+                                            <span class="avatar-initial rounded-circle bg-label-primary">
                                                 <span x-text="index + 1"></span>
                                             </span>
                                         </div>
