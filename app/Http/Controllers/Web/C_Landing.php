@@ -17,7 +17,7 @@ class C_Landing
 
 		$payload = app()->environment('testing')
 			? $buildData()
-			: Cache::remember('landing_page_payload_v1', now()->addMinutes(5), $buildData);
+			: Cache::remember('landing_page_payload_v2', now()->addMinutes(5), $buildData);
 
 		return view('pages.landing.index', $payload);
 	}
@@ -211,24 +211,34 @@ class C_Landing
 		// 6. FAQ
 		$faqs = [
 			[
-				'q' => 'Apa perbedaan paket Duration dan paket Credit?',
-				'a' => 'Paket Duration memberi akses latihan selama periode bulan tertentu (misal 1–12 bulan) dengan batas kunjungan harian/mingguan di tiap gym rekanan. Paket Credit memberi saldo poin kredit dengan masa berlaku tertentu yang terpotong setiap kali Anda check-in sesuai bobot kredit masing-masing gym.',
+				'q'    => 'Apa perbedaan paket Duration dan paket Credit?',
+				'a'    => 'Paket Duration memberi akses latihan selama periode bulan tertentu (misal 1–12 bulan) dengan batas kunjungan harian/mingguan di tiap gym rekanan. Paket Credit memberi saldo poin kredit dengan masa berlaku tertentu yang terpotong setiap kali Anda check-in sesuai bobot kredit masing-masing gym.',
+				'q_en' => 'What is the difference between Duration and Credit plans?',
+				'a_en' => 'Duration plans give you workout access for a fixed number of months (e.g. 1–12 months) with daily/weekly visit limits at each partner gym. Credit plans provide a balance of credit points with a set validity period that are deducted each time you check in based on each gym\'s credit weight.',
 			],
 			[
-				'q' => 'Bagaimana cara check-in di gym rekanan?',
-				'a' => 'Setelah pembayaran dikonfirmasi admin, QR Code membership aktif langsung muncul di aplikasi mobile GMA. Saat tiba di lokasi gym, cukup tunjukkan atau scan QR Code untuk check-in, lalu lakukan check-out setelah selesai latihan.',
+				'q'    => 'Bagaimana cara check-in di gym rekanan?',
+				'a'    => 'Setelah pembayaran dikonfirmasi admin, QR Code membership aktif langsung muncul di aplikasi mobile GMA. Saat tiba di lokasi gym, cukup tunjukkan atau scan QR Code untuk check-in, lalu lakukan check-out setelah selesai latihan.',
+				'q_en' => 'How do I check in at a partner gym?',
+				'a_en' => 'Once your payment is confirmed by the admin, your active membership QR Code appears immediately in the GMA mobile app. When arriving at the gym, simply show or scan your QR Code to check in, then check out after finishing your workout.',
 			],
 			[
-				'q' => 'Apakah 1 akun bisa digunakan di lebih dari 1 lokasi gym?',
-				'a' => 'Ya! Setiap paket terhubung dengan beberapa gym rekanan sesuai cakupan paketnya. Anda bebas berpindah lokasi latihan selama gym tersebut terdaftar dalam paket aktif Anda dan masih dalam batas kunjungan.',
+				'q'    => 'Apakah 1 akun bisa digunakan di lebih dari 1 lokasi gym?',
+				'a'    => 'Ya! Setiap paket terhubung dengan beberapa gym rekanan sesuai cakupan paketnya. Anda bebas berpindah lokasi latihan selama gym tersebut terdaftar dalam paket aktif Anda dan masih dalam batas kunjungan.',
+				'q_en' => 'Can 1 account be used across multiple gym locations?',
+				'a_en' => 'Yes! Each plan connects to multiple partner gyms included in its coverage. You can freely switch workout locations as long as the gym is part of your active plan and within your visit limits.',
 			],
 			[
-				'q' => 'Bagaimana proses aktivasi setelah saya mendaftar di aplikasi?',
-				'a' => 'Daftar akun di aplikasi mobile GMA, verifikasi kode OTP 6 digit yang dikirim ke email Anda, pilih paket yang diinginkan, unggah bukti pembayaran (atau hubungi admin via WhatsApp), dan membership langsung aktif setelah dikonfirmasi.',
+				'q'    => 'Bagaimana proses aktivasi setelah saya mendaftar di aplikasi?',
+				'a'    => 'Daftar akun di aplikasi mobile GMA, verifikasi kode OTP 6 digit yang dikirim ke email Anda, pilih paket yang diinginkan, unggah bukti pembayaran (atau hubungi admin via WhatsApp), dan membership langsung aktif setelah dikonfirmasi.',
+				'q_en' => 'How does activation work after signing up in the app?',
+				'a_en' => 'Register your account in the GMA mobile app, verify the 6-digit OTP sent to your email, pick your preferred plan, upload your payment proof (or contact admin via WhatsApp), and your membership activates immediately upon confirmation.',
 			],
 			[
-				'q' => 'Apakah pemilik gym bisa bergabung menjadi mitra rekanan?',
-				'a' => 'Tentu! Hubungi tim kami melalui tombol Konsultasi WhatsApp untuk informasi kemitraan, skema bagi hasil yang transparan, dan pengelolaan staf gym di platform GMA.',
+				'q'    => 'Apakah pemilik gym bisa bergabung menjadi mitra rekanan?',
+				'a'    => 'Tentu! Hubungi tim kami melalui tombol Konsultasi WhatsApp untuk informasi kemitraan, skema bagi hasil yang transparan, dan pengelolaan staf gym di platform GMA.',
+				'q_en' => 'Can gym owners join as partner gyms?',
+				'a_en' => 'Absolutely! Contact our team via the WhatsApp Consultation button for partnership details, transparent revenue sharing, and gym staff management on the GMA platform.',
 			],
 		];
 

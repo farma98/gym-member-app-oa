@@ -267,6 +267,188 @@ img {
     gap: 12px;
 }
 
+/* Unified Theme & Language Dropdown */
+.prefs-dropdown {
+    position: relative;
+}
+
+.prefs-trigger {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-ghost);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    white-space: nowrap;
+}
+
+.prefs-trigger:hover,
+.prefs-trigger[aria-expanded="true"] {
+    background: var(--surface-ghost-hover);
+    border-color: var(--border-accent);
+}
+
+.prefs-trigger:focus-visible {
+    outline: 2px solid var(--emerald);
+    outline-offset: 2px;
+}
+
+.prefs-trigger-globe {
+    font-size: 1.05rem;
+    color: var(--lime);
+}
+
+.prefs-lang-code {
+    letter-spacing: 0.04em;
+}
+
+.prefs-sep {
+    width: 1px;
+    height: 14px;
+    background: var(--border-subtle);
+}
+
+.prefs-trigger-theme {
+    font-size: 1rem;
+    color: var(--text-secondary);
+}
+
+.prefs-chevron {
+    font-size: 1.05rem;
+    color: var(--text-secondary);
+    transition: transform 0.2s ease;
+}
+
+.prefs-chevron.open {
+    transform: rotate(180deg);
+}
+
+.prefs-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 256px;
+    max-width: calc(100vw - 32px);
+    background: var(--bg-modal);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: var(--shadow-card);
+    z-index: 80;
+}
+
+.prefs-section-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+}
+
+.prefs-theme-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.prefs-theme-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.prefs-theme-sub {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+}
+
+.prefs-divider {
+    height: 1px;
+    background: var(--border-subtle);
+    margin: 12px 0;
+}
+
+.lang-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.lang-option {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 11px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    text-align: left;
+}
+
+.lang-option:hover {
+    background: var(--surface-ghost);
+    color: var(--text-primary);
+}
+
+.lang-option.active {
+    background: var(--pill-tag-bg);
+    border-color: var(--pill-tag-border);
+    color: var(--text-primary);
+}
+
+.lang-option-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.lang-badge {
+    min-width: 28px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--surface-ghost);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+}
+
+.lang-option.active .lang-badge {
+    background: var(--gradient-accent);
+    border-color: transparent;
+    color: var(--btn-primary-text);
+}
+
+.lang-check {
+    font-size: 1.1rem;
+    color: var(--lime);
+}
+
 /* Theme Switch Pill Button */
 .theme-switch {
     position: relative;
