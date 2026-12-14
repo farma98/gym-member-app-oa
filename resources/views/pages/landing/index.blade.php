@@ -16,7 +16,18 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('assets/vendor/fonts/boxicons.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/landing.css') }}">
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('landing-theme');
+                var theme = (savedTheme === 'light' || savedTheme === 'dark') ? savedTheme : 'dark';
+                document.documentElement.setAttribute('data-theme', theme);
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ asset('assets/css/landing.css') }}?v={{ filemtime(public_path('assets/css/landing.css')) }}">
     <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 </head>
 
@@ -42,24 +53,40 @@
                 <li><a href="#faq">FAQ</a></li>
             </ul>
 
-            <div class="nav-actions">
-                <a href="{{ $waConsultUrl }}" target="_blank" rel="noopener" class="btn btn-wa btn-sm">
-                    <i class="bx bxl-whatsapp"></i> Konsultasi
-                </a>
-                @if (session('user'))
-                    <a href="{{ route('dashboard') }}" class="btn btn-primary btn-sm">
-                        <i class="bx bx-grid-alt"></i> Dashboard
-                    </a>
-                @else
-                    <a href="{{ route('login') }}" class="btn btn-secondary btn-sm">
-                        <i class="bx bx-log-in"></i> Admin Login
-                    </a>
-                @endif
-            </div>
+            <div class="nav-right">
+                <button
+                    type="button"
+                    role="switch"
+                    class="theme-switch"
+                    :aria-checked="theme === 'dark'"
+                    :aria-label="theme === 'dark' ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'"
+                    :title="theme === 'dark' ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'"
+                    @click="toggleTheme()"
+                >
+                    <span class="theme-switch-thumb" aria-hidden="true"></span>
+                    <span class="theme-switch-icon sun" aria-hidden="true"><i class="bx bx-sun"></i></span>
+                    <span class="theme-switch-icon moon" aria-hidden="true"><i class="bx bx-moon"></i></span>
+                </button>
 
-            <button class="menu-toggle" type="button" @click="mobileMenuOpen = !mobileMenuOpen" aria-label="Toggle Menu">
-                <i class="bx" :class="mobileMenuOpen ? 'bx-x' : 'bx-menu'"></i>
-            </button>
+                <div class="nav-actions">
+                    <a href="{{ $waConsultUrl }}" target="_blank" rel="noopener" class="btn btn-wa btn-sm">
+                        <i class="bx bxl-whatsapp"></i> Konsultasi
+                    </a>
+                    @if (session('user'))
+                        <a href="{{ route('dashboard') }}" class="btn btn-primary btn-sm">
+                            <i class="bx bx-grid-alt"></i> Dashboard
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}" class="btn btn-secondary btn-sm">
+                            <i class="bx bx-log-in"></i> Admin Login
+                        </a>
+                    @endif
+                </div>
+
+                <button class="menu-toggle" type="button" @click="mobileMenuOpen = !mobileMenuOpen" aria-label="Toggle Menu">
+                    <i class="bx" :class="mobileMenuOpen ? 'bx-x' : 'bx-menu'"></i>
+                </button>
+            </div>
         </div>
 
         <div class="mobile-menu" x-show="mobileMenuOpen" x-transition>
@@ -572,7 +599,7 @@
                     </div>
                 </div>
 
-                <div style="background:rgba(7,11,20,0.65); border:1px solid var(--border-subtle); border-radius:20px; padding:26px;">
+                <div class="cta-consult-card">
                     <div style="font-size:0.8rem; font-weight:700; color:var(--lime); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:8px;">
                         Butuh Rekomendasi Paket?
                     </div>
@@ -707,6 +734,7 @@
     <script>
         function landingPage() {
             return {
+                theme: document.documentElement.getAttribute('data-theme') || 'dark',
                 mobileMenuOpen: false,
                 selectedCity: 'ALL',
                 gymSearch: '',
@@ -715,6 +743,14 @@
                 activeGym: null,
                 gyms: @json($gyms),
                 plans: @json($plans),
+
+                toggleTheme() {
+                    this.theme = this.theme === 'dark' ? 'light' : 'dark';
+                    document.documentElement.setAttribute('data-theme', this.theme);
+                    try {
+                        localStorage.setItem('landing-theme', this.theme);
+                    } catch (e) {}
+                },
 
                 get filteredGyms() {
                     const q = this.gymSearch.trim().toLowerCase();
