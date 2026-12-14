@@ -34,7 +34,8 @@
 
                 const seriesData = items.map(item => item.total);
                 const labelsData = items.map(item => item.pl_name);
-                const chartColors = items.map(() => this.getRandomColor());
+                const brandPalette = ['#059669', '#10b981', '#84cc16', '#0ea5e9', '#f59e0b', '#14b8a6'];
+                const chartColors = items.map((_, i) => brandPalette[i % brandPalette.length]);
 
                 const options = {
                     chart: {
@@ -50,9 +51,9 @@
                             dataLabels: {
                                 offset: -5,
                                 style: {
-                                    fontSize: '15px',
-                                    fontFamily: 'IBM Plex Sans',
-                                    colors: ["#6c757d"]
+                                    fontSize: '14px',
+                                    fontFamily: 'Inter, sans-serif',
+                                    colors: ["#ffffff"]
                                 }
                             }
                         }
@@ -120,7 +121,8 @@
 
                 const seriesData = items.map(item => item.total);
                 const labelsData = items.map(item => item.month);
-                const chartColors = items.map(() => this.getRandomColor());
+                const maxVal = Math.max(5, ...seriesData);
+                const yMax = Math.ceil((maxVal + 2) / 5) * 5;
 
                 const options = {
                     chart: {
@@ -129,32 +131,24 @@
                         toolbar: false,
                         dropShadow: {
                             enabled: true,
-                            top: 18,
+                            top: 14,
                             left: 2,
-                            blur: 3,
-                            color: "#6c757d",
-                            opacity: 0.15
+                            blur: 4,
+                            color: "#059669",
+                            opacity: 0.16
                         }
                     },
                     markers: {
-                        size: 6,
-                        colors: 'transparent',
-                        strokeColors: 'transparent',
-                        strokeWidth: 4,
-                        discrete: [{
-                            fillColor: "#6c757d",
-                            seriesIndex: 0,
-                            dataPointIndex: 9,
-                            strokeColor: "#6c757d",
-                            strokeWidth: 4,
-                            size: 6,
-                            radius: 2
-                        }],
+                        size: 5,
+                        colors: ['#ffffff'],
+                        strokeColors: '#059669',
+                        strokeWidth: 3,
                         hover: {
                             size: 7
                         }
                     },
                     series: [{
+                        name: 'Subscribe',
                         data: seriesData
                     }],
                     dataLabels: {
@@ -162,22 +156,26 @@
                     },
                     stroke: {
                         curve: 'smooth',
+                        width: 3,
                         lineCap: 'round'
                     },
-                    colors: ["#6c757d"],
+                    colors: ["#10b981"],
                     fill: {
                         type: 'gradient',
                         gradient: {
-                            shade: "#6c757d",
-                            shadeIntensity: 0.8,
-                            opacityFrom: 0.7,
-                            opacityTo: 0.25,
+                            shade: "light",
+                            type: "vertical",
+                            shadeIntensity: 0.5,
+                            gradientToColors: ["#a3e635"],
+                            opacityFrom: 0.45,
+                            opacityTo: 0.05,
                             stops: [0, 95, 100]
                         }
                     },
                     grid: {
                         show: true,
-                        borderColor: "#6c757d",
+                        borderColor: "rgba(15, 23, 42, 0.08)",
+                        strokeDashArray: 4,
                         padding: {
                             top: -15,
                             bottom: -10,
@@ -190,8 +188,9 @@
                         labels: {
                             offsetX: 0,
                             style: {
-                                colors: "#6c757d",
-                                fontSize: '13px'
+                                colors: "#64748b",
+                                fontSize: '12px',
+                                fontFamily: 'Inter, sans-serif'
                             }
                         },
                         axisBorder: {
@@ -208,15 +207,16 @@
                         labels: {
                             offsetX: 7,
                             formatter: function(val) {
-                                return val;
+                                return Math.round(val);
                             },
                             style: {
-                                fontSize: '13px',
-                                colors: "#6c757d"
+                                fontSize: '12px',
+                                fontFamily: 'Inter, sans-serif',
+                                colors: "#64748b"
                             }
                         },
                         min: 0,
-                        max: 100,
+                        max: yMax,
                         tickAmount: 5
                     }
                 };

@@ -5,6 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Invoice {{ $invoiceNumber }} — {{ $setting->st_name ?? 'Gym Member App' }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/img/favicon/favicon.svg') }}">
+    <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}">
     <style>
         * {
             box-sizing: border-box;
@@ -52,7 +54,7 @@
         }
 
         .btn-primary {
-            background: #2563eb;
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
             color: #ffffff;
         }
 
@@ -65,7 +67,7 @@
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            border-bottom: 2px solid #0f172a;
+            border-bottom: 2px solid #059669;
             padding-bottom: 20px;
             margin-bottom: 24px;
         }

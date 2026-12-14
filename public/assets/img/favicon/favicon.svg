@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="gmaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#a3e635"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#gmaGrad)"/>
+  <g fill="#052e16">
+    <!-- Left plates -->
+    <rect x="11" y="22" width="5" height="20" rx="2.5"/>
+    <rect x="18" y="17" width="6" height="30" rx="3"/>
+    <!-- Center bar -->
+    <rect x="23" y="28.5" width="18" height="7" rx="2"/>
+    <!-- Right plates -->
+    <rect x="40" y="17" width="6" height="30" rx="3"/>
+    <rect x="48" y="22" width="5" height="20" rx="2.5"/>
+  </g>
+</svg>

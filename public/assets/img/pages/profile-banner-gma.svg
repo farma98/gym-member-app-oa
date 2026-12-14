@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" preserveAspectRatio="xMidYMid slice" fill="none">
+  <defs>
+    <linearGradient id="bannerBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070b14"/>
+      <stop offset="52%" stop-color="#0d1f2d"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <radialGradient id="bannerGlow1" cx="84%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bannerGlow2" cx="18%" cy="85%" r="42%">
+      <stop offset="0%" stop-color="#a3e635" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#a3e635" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="waveLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#10b981" stop-opacity="0.55"/>
+      <stop offset="80%" stop-color="#a3e635" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#a3e635" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="280" fill="url(#bannerBg)"/>
+  <rect width="1200" height="280" fill="url(#bannerGlow1)"/>
+  <rect width="1200" height="280" fill="url(#bannerGlow2)"/>
+
+  <!-- Subtle Geometric Grid -->
+  <g stroke="#ffffff" stroke-opacity="0.045" stroke-width="1">
+    <path d="M100 0V280M200 0V280M300 0V280M400 0V280M500 0V280M600 0V280M700 0V280M800 0V280M900 0V280M1000 0V280M1100 0V280"/>
+    <path d="M0 70H1200M0 140H1200M0 210H1200"/>
+  </g>
+
+  <!-- Flowing Luminous Accent Waves -->
+  <path d="M-40 220 C 220 120, 460 270, 740 155 C 940 75, 1080 145, 1240 80" stroke="url(#waveLine)" stroke-width="2.5"/>
+  <path d="M-40 250 C 260 160, 520 295, 810 185 C 1000 110, 1110 175, 1240 125" stroke="url(#waveLine)" stroke-width="1.5" stroke-opacity="0.65"/>
+
+  <!-- Subtle Geometric Orbs -->
+  <circle cx="980" cy="76" r="68" stroke="#a3e635" stroke-opacity="0.16" stroke-width="1.5"/>
+  <circle cx="980" cy="76" r="108" stroke="#10b981" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="6 8"/>
+  <circle cx="1068" cy="188" r="6" fill="#a3e635" fill-opacity="0.7"/>
+  <circle cx="884" cy="110" r="4" fill="#10b981" fill-opacity="0.8"/>
+  <circle cx="240" cy="86" r="5" fill="#a3e635" fill-opacity="0.45"/>
+</svg>

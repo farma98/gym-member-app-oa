@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180" fill="none">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="48%" r="46%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#a3e635" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cupGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="55%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="limeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a3e635"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Ambient Halo -->
+  <circle cx="90" cy="88" r="82" fill="url(#halo)"/>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="90" cy="154" rx="46" ry="9" fill="#0f172a" fill-opacity="0.1"/>
+
+  <!-- Trophy Handles -->
+  <path d="M54 52H36C36 74 44 88 60 92" stroke="url(#goldGrad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M126 52H144C144 74 136 88 120 92" stroke="url(#goldGrad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Trophy Cup Body -->
+  <path d="M50 38H130V68C130 94 112 112 90 112C68 112 50 94 50 68V38Z" fill="url(#cupGrad)"/>
+  <!-- Cup Rim -->
+  <rect x="44" y="34" width="92" height="10" rx="5" fill="url(#limeGrad)"/>
+  <!-- Highlight Sheen -->
+  <path d="M62 48V68C62 82 68 93 77 99" stroke="#ffffff" stroke-opacity="0.28" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Star Emblem on Cup -->
+  <circle cx="90" cy="72" r="18" fill="#052e16" fill-opacity="0.26"/>
+  <path d="M90 58L93.8 65.8L102.4 67L96.2 73L97.6 81.5L90 77.5L82.4 81.5L83.8 73L77.6 67L86.2 65.8L90 58Z" fill="url(#goldGrad)"/>
+
+  <!-- Stem & Base -->
+  <rect x="81" y="110" width="18" height="22" rx="4" fill="url(#goldGrad)"/>
+  <rect x="64" y="130" width="52" height="10" rx="5" fill="#0f172a"/>
+  <rect x="54" y="140" width="72" height="12" rx="6" fill="#1e293b"/>
+  <rect x="74" y="144" width="32" height="4" rx="2" fill="#a3e635"/>
+
+  <!-- Sparkles -->
+  <path d="M34 32L36.5 38.5L43 41L36.5 43.5L34 50L31.5 43.5L25 41L31.5 38.5L34 32Z" fill="#fbbf24"/>
+  <path d="M148 26L150 31L155 33L150 35L148 40L146 35L141 33L146 31L148 26Z" fill="#a3e635"/>
+  <circle cx="152" cy="112" r="4" fill="#10b981" fill-opacity="0.5"/>
+  <circle cx="28" cy="108" r="3.5" fill="#fbbf24" fill-opacity="0.65"/>
+</svg>

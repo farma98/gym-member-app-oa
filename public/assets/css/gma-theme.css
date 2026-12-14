@@ -1,0 +1,324 @@
+/*
+ * GMA Unified Brand Theme (Admin Panel & Auth)
+ * Menyeragamkan palet warna Panel Admin & Auth dengan Landing Page (Emerald-Lime & Deep Slate)
+ */
+
+:root {
+    --gma-emerald: #10b981;
+    --gma-emerald-dark: #059669;
+    --gma-emerald-deeper: #047857;
+    --gma-lime: #a3e635;
+    --gma-lime-dark: #65a30d;
+    --gma-slate-950: #070b14;
+    --gma-slate-900: #0f172a;
+    --gma-slate-700: #334155;
+    --gma-slate-600: #475569;
+    --gma-slate-500: #64748b;
+    --gma-bg-base: #f8fafc;
+    --gma-bg-elevated: #f1f5f9;
+    --gma-border: rgba(15, 23, 42, 0.08);
+    --gma-gradient-primary: linear-gradient(135deg, #059669 0%, #10b981 100%);
+    --gma-gradient-badge: linear-gradient(135deg, #10b981 0%, #a3e635 100%);
+    --gma-shadow-card: 0 4px 20px rgba(15, 23, 42, 0.04);
+    --gma-shadow-glow: 0 8px 22px rgba(5, 150, 105, 0.25);
+
+    /* Bootstrap 5 semantic token overrides */
+    --bs-primary: #059669;
+    --bs-primary-rgb: 5, 150, 105;
+    --bs-success: #10b981;
+    --bs-success-rgb: 16, 185, 129;
+    --bs-warning: #f59e0b;
+    --bs-warning-rgb: 245, 158, 11;
+    --bs-info: #0ea5e9;
+    --bs-info-rgb: 14, 165, 233;
+    --bs-body-bg: #f8fafc;
+    --bs-body-color: #334155;
+    --bs-heading-color: #0f172a;
+    --bs-link-color: #059669;
+    --bs-link-hover-color: #047857;
+    --bs-border-color: rgba(15, 23, 42, 0.09);
+    --bs-font-sans-serif: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif !important;
+    background-color: var(--gma-bg-base) !important;
+    color: var(--gma-slate-700);
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6,
+.card-title,
+.app-brand-text {
+    font-family: "Plus Jakarta Sans", "Inter", sans-serif !important;
+    color: var(--gma-slate-900);
+    letter-spacing: -0.02em;
+}
+
+a {
+    color: var(--gma-emerald-dark);
+}
+
+a:hover {
+    color: var(--gma-emerald-deeper);
+}
+
+/* GMA Brand Badge (identik dengan Landing Page) */
+.gma-brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--gma-gradient-badge);
+    color: #052e16;
+    display: inline-grid;
+    place-items: center;
+    font-size: 1.2rem;
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.28);
+    flex-shrink: 0;
+}
+
+/* Sidebar Menu */
+.light-style .bg-menu-theme {
+    background-color: #ffffff !important;
+    border-right: 1px solid var(--gma-border);
+    box-shadow: none !important;
+}
+
+.bg-menu-theme .menu-link,
+.bg-menu-theme .menu-horizontal-prev,
+.bg-menu-theme .menu-horizontal-next {
+    color: var(--gma-slate-600);
+    border-radius: 10px;
+    transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.bg-menu-theme .menu-item:not(.active) > .menu-link:hover {
+    background-color: rgba(16, 185, 129, 0.08) !important;
+    color: var(--gma-emerald-dark) !important;
+}
+
+.bg-menu-theme .menu-inner > .menu-item.active > .menu-link,
+.bg-menu-theme .menu-inner > .menu-item.open > .menu-link {
+    background-color: rgba(16, 185, 129, 0.12) !important;
+    color: var(--gma-emerald-dark) !important;
+    font-weight: 600;
+}
+
+.bg-menu-theme .menu-inner > .menu-item.active:before {
+    background: var(--gma-emerald) !important;
+}
+
+.bg-menu-theme .menu-sub > .menu-item.active > .menu-link:not(.menu-toggle) {
+    color: var(--gma-emerald-dark) !important;
+    font-weight: 600;
+    background-color: rgba(16, 185, 129, 0.08) !important;
+}
+
+.bg-menu-theme .menu-sub > .menu-item.active > .menu-link:not(.menu-toggle):before {
+    background-color: var(--gma-emerald) !important;
+    border: 3px solid #d1fae5 !important;
+}
+
+.bg-menu-theme .menu-header {
+    color: var(--gma-slate-500) !important;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+/* Top Navbar */
+.light-style .bg-navbar-theme {
+    background-color: rgba(248, 250, 252, 0.88) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--gma-border) !important;
+    box-shadow: none !important;
+}
+
+/* Cards */
+.card {
+    background-color: #ffffff;
+    border: 1px solid var(--gma-border) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--gma-shadow-card) !important;
+}
+
+.card-header {
+    border-bottom-color: var(--gma-border);
+}
+
+/* Buttons */
+.btn-primary {
+    background: var(--gma-gradient-primary) !important;
+    border-color: var(--gma-emerald-dark) !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 16px rgba(5, 150, 105, 0.24) !important;
+    font-weight: 600;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+    background: linear-gradient(135deg, #047857 0%, #059669 100%) !important;
+    border-color: #047857 !important;
+    color: #ffffff !important;
+    box-shadow: 0 10px 22px rgba(5, 150, 105, 0.34) !important;
+    transform: translateY(-1px);
+}
+
+.btn-outline-primary {
+    color: var(--gma-emerald-dark) !important;
+    border-color: var(--gma-emerald-dark) !important;
+    background: transparent !important;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary:active,
+.btn-outline-primary.active {
+    background: var(--gma-gradient-primary) !important;
+    border-color: var(--gma-emerald-dark) !important;
+    color: #ffffff !important;
+}
+
+.btn-label-primary {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+    color: var(--gma-emerald-deeper) !important;
+    border-color: transparent !important;
+}
+
+.btn-label-primary:hover {
+    background-color: var(--gma-emerald-dark) !important;
+    color: #ffffff !important;
+}
+
+/* Semantic Utilities */
+.text-primary {
+    color: var(--gma-emerald-dark) !important;
+}
+
+.bg-primary {
+    background-color: var(--gma-emerald-dark) !important;
+}
+
+.bg-label-primary {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+    color: var(--gma-emerald-deeper) !important;
+}
+
+.border-primary {
+    border-color: var(--gma-emerald) !important;
+}
+
+.progress-bar {
+    background-color: var(--gma-emerald) !important;
+}
+
+/* Nav Pills, Tabs & Pagination */
+.nav-pills .nav-link.active,
+.nav-pills .show > .nav-link {
+    background: var(--gma-gradient-primary) !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 14px rgba(5, 150, 105, 0.24) !important;
+}
+
+.nav-tabs .nav-link.active,
+.nav-tabs .nav-link:hover {
+    color: var(--gma-emerald-dark) !important;
+}
+
+.nav-tabs .nav-link.active {
+    border-bottom-color: var(--gma-emerald-dark) !important;
+}
+
+.page-item.active .page-link,
+.pagination li.active > a:not(.page-link),
+div.dataTables_wrapper div.dataTables_paginate ul.pagination .page-item.active .page-link {
+    background-color: var(--gma-emerald-dark) !important;
+    border-color: var(--gma-emerald-dark) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25) !important;
+}
+
+.page-link:hover {
+    color: var(--gma-emerald-dark) !important;
+    background-color: rgba(16, 185, 129, 0.1) !important;
+}
+
+/* Forms, Checkboxes, Switches & Focus Rings */
+.form-control:focus,
+.form-select:focus,
+.input-group:focus-within .form-control,
+.input-group:focus-within .input-group-text {
+    border-color: var(--gma-emerald) !important;
+}
+
+.form-control:focus,
+.form-select:focus {
+    box-shadow: 0 0 0 0.2rem rgba(16, 185, 129, 0.18) !important;
+}
+
+.form-check-input:checked,
+.form-check-input[type="checkbox"]:indeterminate {
+    background-color: var(--gma-emerald-dark) !important;
+    border-color: var(--gma-emerald-dark) !important;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3) !important;
+}
+
+.form-check-input:focus {
+    border-color: var(--gma-emerald) !important;
+    box-shadow: 0 0 0 0.2rem rgba(16, 185, 129, 0.18) !important;
+}
+
+/* Dropdowns */
+.dropdown-item:hover,
+.dropdown-item:focus {
+    background-color: rgba(16, 185, 129, 0.1) !important;
+    color: var(--gma-emerald-deeper) !important;
+}
+
+.dropdown-item.active,
+.dropdown-item:active {
+    background-color: var(--gma-emerald-dark) !important;
+    color: #ffffff !important;
+}
+
+/* Select2, TomSelect & SweetAlert2 */
+.select2-container--default .select2-results__option--highlighted[aria-selected],
+.ts-dropdown .active {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+    color: var(--gma-emerald-deeper) !important;
+}
+
+.swal2-styled.swal2-confirm {
+    background: var(--gma-gradient-primary) !important;
+    box-shadow: 0 6px 16px rgba(5, 150, 105, 0.28) !important;
+}
+
+/* Auth Cover Page (Seragam dengan Landing Page) */
+.authentication-wrapper.authentication-cover {
+    background-color: var(--gma-bg-base);
+    background-image: radial-gradient(circle at top right, rgba(16, 185, 129, 0.14), transparent 55%),
+        radial-gradient(circle at bottom left, rgba(163, 230, 53, 0.14), transparent 50%);
+}
+
+.authentication-wrapper.authentication-cover .authentication-bg {
+    background-color: #ffffff;
+    border-left: 1px solid var(--gma-border);
+    box-shadow: -12px 0 36px rgba(15, 23, 42, 0.04);
+}
+
+.authentication-cover-img {
+    border-radius: 24px;
+    max-width: 520px;
+}
+
+/* Footer */
+.bg-footer-theme {
+    background-color: transparent !important;
+    color: var(--gma-slate-500) !important;
+}
+
+.bg-footer-theme .footer-link {
+    color: var(--gma-emerald-dark) !important;
+}

@@ -9,6 +9,7 @@
     @if (!empty($brand->favicon_url))
         <link rel="icon" href="{{ $brand->favicon_url }}">
     @else
+        <link rel="icon" type="image/svg+xml" href="{{ asset('assets/img/favicon/favicon.svg') }}">
         <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}">
     @endif
 

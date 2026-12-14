@@ -4,6 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <title>Cetak Laporan {{ strtoupper($tab) }} — {{ $setting->st_name ?? 'Gym Member OA' }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/img/favicon/favicon.svg') }}">
+    <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}">
     <style>
         body {
             font-family: Arial, Helvetica, sans-serif;
@@ -15,7 +17,7 @@
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            border-bottom: 2px solid #111827;
+            border-bottom: 2px solid #059669;
             padding-bottom: 12px;
             margin-bottom: 18px;
         }
@@ -61,7 +63,7 @@
 
 <body>
     <div class="no-print">
-        <button onclick="window.print()" style="padding:8px 16px; background:#111827; color:#fff; border:none; border-radius:6px; cursor:pointer;">
+        <button onclick="window.print()" style="padding:8px 16px; background:linear-gradient(135deg,#059669,#10b981); color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">
             Cetak / Simpan sebagai PDF
         </button>
     </div>

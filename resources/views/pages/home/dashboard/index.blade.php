@@ -133,11 +133,9 @@
                                     <small class="d-block mb-3">Total Subscribe <br />0</small>
                                 @endif
                             </div>
-                            <div class="col-6">
-                                <img src="{{ asset('assets/img/illustrations/prize-light.png') }}" width="140" height="150"
-                                    class="rounded-start" alt="View Sales"
-                                    data-app-light-img="illustrations/prize-light.png"
-                                    data-app-dark-img="illustrations/prize-dark.png" />
+                            <div class="col-6 text-end">
+                                <img src="{{ asset('assets/img/illustrations/prize-gma.svg') }}" width="146" height="146"
+                                    class="img-fluid" alt="Most Popular Plan" />
                             </div>
                         </div>
                     </div>

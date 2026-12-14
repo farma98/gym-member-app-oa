@@ -14,7 +14,12 @@
     <meta name="description" content="" />
 
     <!-- Favicon -->
-    <link rel="icon" href="{{ !empty($appSetting?->st_favicon) ? asset('storage/' . $appSetting->st_favicon) : asset('assets/img/favicon/favicon.ico') }}" />
+    @if (!empty($appSetting?->st_favicon))
+        <link rel="icon" href="{{ asset('storage/' . $appSetting->st_favicon) }}" />
+    @else
+        <link rel="icon" type="image/svg+xml" href="{{ asset('assets/img/favicon/favicon.svg') }}" />
+        <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}" />
+    @endif
 
     @include('layouts.home.css')
 </head>
