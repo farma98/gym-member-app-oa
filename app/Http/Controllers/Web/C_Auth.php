@@ -14,7 +14,58 @@ class C_Auth
 {
 	public function index()
 	{
-		return view('pages.auth.index');
+		$showLoginShortcuts = (bool) config('app.show_login_shortcuts', false);
+		$loginShortcuts = [];
+
+		if ($showLoginShortcuts) {
+			$candidates = [
+				[
+					'label'    => 'Superadmin (Applicator)',
+					'email'    => 'applicator@example.com',
+					'password' => 'password123',
+					'badge'    => 'bg-label-primary',
+					'icon'     => 'bx-shield-quarter',
+				],
+				[
+					'label'    => 'Owner / Mitra',
+					'email'    => 'owner@example.com',
+					'password' => 'password123',
+					'badge'    => 'bg-label-info',
+					'icon'     => 'bx-store',
+				],
+				[
+					'label'    => 'Staff Operasional',
+					'email'    => 'staff@example.com',
+					'password' => 'password123',
+					'badge'    => 'bg-label-success',
+					'icon'     => 'bx-id-card',
+				],
+			];
+
+			try {
+				$existingEmails = DB::table('tbl_users')
+					->whereIn('email', array_column($candidates, 'email'))
+					->where('status', 1)
+					->pluck('email')
+					->all();
+
+				$loginShortcuts = array_values(array_filter(
+					$candidates,
+					fn (array $item) => in_array($item['email'], $existingEmails, true)
+				));
+			} catch (\Throwable $e) {
+				$loginShortcuts = [];
+			}
+
+			if (empty($loginShortcuts)) {
+				$loginShortcuts = [$candidates[0]];
+			}
+		}
+
+		return view('pages.auth.index', [
+			'showLoginShortcuts' => $showLoginShortcuts,
+			'loginShortcuts'     => $loginShortcuts,
+		]);
 	}
 
 	public function login(Request $request)

@@ -14,6 +14,12 @@ document.addEventListener("alpine:init", () => {
             passwordField.type = this.showPassword ? "text" : "password";
         },
 
+        fillShortcut(email, password) {
+            this.email = email;
+            this.password = password;
+            this.errors = [];
+        },
+
         async submitForm() {
             this.loading = true;
             this.errors = [];

@@ -67,51 +67,83 @@
                 <h4 class="mb-2">Welcome to Gym Member App! 👋</h4>
                 <p class="mb-4">Please sign-in to your account and start the adventure</p>
 
-                <form x-data="loginForm()" @submit.prevent="submitForm" id="formLogin" class="mb-3">
-                    <div id="errors-list">
-                        <template x-for="(error, index) in errors" :key="index">
-                            <div class="alert alert-danger" x-text="error"></div>
-                        </template>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="email" class="form-label">Email or Username</label>
-                        <input type="text" class="form-control" id="email" name="email"
-                            placeholder="Enter your email or username" x-model="email" autofocus />
-                    </div>
-
-                    <div class="mb-3 form-password-toggle">
-                        <div class="d-flex justify-content-between">
-                            <label class="form-label" for="password">Password</label>
-                            <a href="auth-forgot-password-cover.html">
-                                <small>Forgot Password?</small>
-                            </a>
+                <div x-data="loginForm()">
+                    <form @submit.prevent="submitForm" id="formLogin" class="mb-3">
+                        <div id="errors-list">
+                            <template x-for="(error, index) in errors" :key="index">
+                                <div class="alert alert-danger" x-text="error"></div>
+                            </template>
                         </div>
-                        <div class="input-group input-group-merge">
-                            <input type="password" id="password" class="form-control" name="password"
-                                placeholder="••••••••••••" aria-describedby="password" x-model="password" />
-                            <span class="input-group-text cursor-pointer" @click="togglePassword">
-                                <i :class="showPassword ? 'bx bx-show' : 'bx bx-hide'"></i>
-                            </span>
-                        </div>
-                    </div>
 
-                    <div class="mb-3">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="remember-me" x-model="remember" />
-                            <label class="form-check-label" for="remember-me"> Remember Me For 30 Days </label>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email or Username</label>
+                            <input type="text" class="form-control" id="email" name="email"
+                                placeholder="Enter your email or username" x-model="email" autofocus />
                         </div>
-                    </div>
 
-                    <button class="btn btn-primary d-grid w-100" type="submit" x-bind:disabled="loading">
-                        <template x-if="loading">
-                            <span class="spinner-border spinner-border-sm"></span>
-                        </template>
-                        <template x-if="!loading">
-                            <span>Login</span>
-                        </template>
-                    </button>
-                </form>
+                        <div class="mb-3 form-password-toggle">
+                            <div class="d-flex justify-content-between">
+                                <label class="form-label" for="password">Password</label>
+                                <a href="auth-forgot-password-cover.html">
+                                    <small>Forgot Password?</small>
+                                </a>
+                            </div>
+                            <div class="input-group input-group-merge">
+                                <input type="password" id="password" class="form-control" name="password"
+                                    placeholder="••••••••••••" aria-describedby="password" x-model="password" />
+                                <span class="input-group-text cursor-pointer" @click="togglePassword">
+                                    <i :class="showPassword ? 'bx bx-show' : 'bx bx-hide'"></i>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="remember-me" x-model="remember" />
+                                <label class="form-check-label" for="remember-me"> Remember Me For 30 Days </label>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary d-grid w-100" type="submit" x-bind:disabled="loading">
+                            <template x-if="loading">
+                                <span class="spinner-border spinner-border-sm"></span>
+                            </template>
+                            <template x-if="!loading">
+                                <span>Login</span>
+                            </template>
+                        </button>
+                    </form>
+
+                    @if (!empty($showLoginShortcuts) && !empty($loginShortcuts))
+                        <div class="divider my-4">
+                            <div class="divider-text">Pintasan Akun Demo</div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            @foreach ($loginShortcuts as $shortcut)
+                                <button type="button"
+                                    class="btn d-flex align-items-center justify-content-between text-start py-2 px-3"
+                                    :class="email === @js($shortcut['email']) ? 'btn-outline-primary' : 'btn-outline-secondary'"
+                                    @click="fillShortcut(@js($shortcut['email']), @js($shortcut['password']))"
+                                    :disabled="loading">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge {{ $shortcut['badge'] }} p-2 rounded">
+                                            <i class="bx {{ $shortcut['icon'] }}"></i>
+                                        </span>
+                                        <div>
+                                            <div class="fw-semibold lh-1 mb-1">{{ $shortcut['label'] }}</div>
+                                            <small class="text-muted">{{ $shortcut['email'] }}</small>
+                                        </div>
+                                    </div>
+                                    <span class="badge bg-label-secondary">Isi</span>
+                                </button>
+                            @endforeach
+                        </div>
+                        <p class="text-muted text-center small mt-2 mb-0">
+                            Klik akun demo di atas untuk mengisi form login secara otomatis.
+                        </p>
+                    @endif
+                </div>
 
             </div>
         </div>

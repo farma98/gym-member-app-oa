@@ -41,6 +41,8 @@ return [
 
 	'debug' => (bool) env('APP_DEBUG', false),
 
+	'show_login_shortcuts' => filter_var(env('SHOW_LOGIN_SHORTCUTS', false), FILTER_VALIDATE_BOOLEAN),
+
 	/*
     |--------------------------------------------------------------------------
     | Application URL
