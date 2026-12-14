@@ -1,0 +1,24 @@
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # Blokir akses langsung ke file/folder tersembunyi (.env, .git, dll)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Handle Authorization Header (untuk API Laravel Sanctum)
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Handle X-XSRF-Token Header
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_XSRF_TOKEN:%{HTTP:XSRF-Token}]
+
+    # Lewatkan jika request sudah berada di folder public/
+    RewriteRule ^public(/.*)?$ - [L]
+
+    # Arahkan semua request secara internal ke folder public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
