@@ -1,0 +1,11 @@
+@extends('errors.layout')
+
+@section('code', '401')
+@section('icon', 'bx-lock-alt')
+@section('badge_id', 'Autentikasi Diperlukan')
+@section('badge_en', 'Authentication Required')
+@section('title_id', 'Belum Terautentikasi')
+@section('title_en', 'Unauthorized Access')
+@section('description_id', 'Anda perlu masuk terlebih dahulu untuk mengakses halaman atau sumber daya ini.')
+@section('description_en', 'You need to sign in first to access this page or resource.')
+@section('action_mode', 'back')

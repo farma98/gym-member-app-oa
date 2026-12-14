@@ -1,73 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
+@extends('errors.layout')
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>403 Forbidden</title>
-
-    <!-- Bootstrap 5 -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
-    <style>
-        body {
-            background: linear-gradient(135deg, #6f42c1, #20c997);
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-family: 'Poppins', sans-serif;
-        }
-
-        .card-403 {
-            background: rgba(255, 255, 255, 0.15);
-            backdrop-filter: blur(10px);
-            border-radius: 20px;
-            padding: 40px;
-            text-align: center;
-            color: #fff;
-            width: 100%;
-            max-width: 480px;
-            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
-        }
-
-        .btn-home {
-            background: #fff;
-            color: #6f42c1;
-            font-weight: 600;
-            border-radius: 50px;
-            padding: 10px 25px;
-            transition: .3s;
-        }
-
-        .btn-home:hover {
-            background: #f8f9fc;
-            transform: scale(1.05);
-        }
-
-        .big-text {
-            font-size: 6rem;
-            font-weight: 800;
-            margin-bottom: 20px;
-        }
-    </style>
-</head>
-
-<body>
-
-    <div class="card-403 animate__animated animate__zoomIn">
-        <div class="big-text">403</div>
-        <h3 class="mb-3">Akses Ditolak</h3>
-        <p class="mb-4">
-            Kamu tidak memiliki izin untuk membuka halaman ini.
-        </p>
-
-        <a href="{{ url('/') }}" class="btn btn-home">
-            Kembali ke Beranda
-        </a>
-    </div>
-
-</body>
-
-</html>
+@section('code', '403')
+@section('icon', 'bx-shield-x')
+@section('badge_id', 'Akses Terbatas')
+@section('badge_en', 'Restricted Access')
+@section('title_id', 'Akses Ditolak')
+@section('title_en', 'Access Denied')
+@section('description_id', 'Anda tidak memiliki izin untuk membuka halaman atau menjalankan tindakan ini.')
+@section('description_en', 'You do not have permission to view this page or perform this action.')
+@section('action_mode', 'back')
+@if (isset($exception) && $exception->getMessage() && $exception->getMessage() !== 'Forbidden')
+    @section('detail', $exception->getMessage())
+@endif

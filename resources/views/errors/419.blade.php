@@ -1,0 +1,11 @@
+@extends('errors.layout')
+
+@section('code', '419')
+@section('icon', 'bx-time-five')
+@section('badge_id', 'Sesi Berakhir')
+@section('badge_en', 'Session Expired')
+@section('title_id', 'Halaman Kedaluwarsa')
+@section('title_en', 'Page Expired')
+@section('description_id', 'Sesi keamanan halaman telah berakhir. Silakan muat ulang halaman dan coba kembali.')
+@section('description_en', 'Your security session has expired. Please reload the page and try again.')
+@section('action_mode', 'reload')

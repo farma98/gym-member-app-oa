@@ -1,0 +1,11 @@
+@extends('errors.layout')
+
+@section('code', '429')
+@section('icon', 'bx-tachometer')
+@section('badge_id', 'Batas Permintaan')
+@section('badge_en', 'Rate Limit Reached')
+@section('title_id', 'Terlalu Banyak Permintaan')
+@section('title_en', 'Too Many Requests')
+@section('description_id', 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Mohon tunggu sebentar sebelum mencoba lagi.')
+@section('description_en', 'You have sent too many requests in a short period. Please wait a moment before trying again.')
+@section('action_mode', 'reload')
