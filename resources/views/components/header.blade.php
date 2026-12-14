@@ -26,18 +26,18 @@
         @endif
     </h4>
 
-    <template x-if="!isUpdateMode">
+    <template x-if="typeof isUpdateMode !== 'undefined' && !isUpdateMode">
         <button class="btn btn-primary d-flex align-items-center gap-2 px-3 mt-2 mt-md-0" type="button" id="btnAdd"
-            @click="openAddModal()" :disabled="isLoadingModal">
+            @click="openAddModal()" :disabled="typeof isLoadingModal !== 'undefined' && isLoadingModal">
 
-            <template x-if="!isLoadingModal">
+            <template x-if="typeof isLoadingModal === 'undefined' || !isLoadingModal">
                 <span class="d-flex align-items-center gap-2">
-                    <i class="ti ti-plus"></i>
+                    <i class="bx bx-plus"></i>
                     <span>Add Data</span>
                 </span>
             </template>
 
-            <template x-if="isLoadingModal">
+            <template x-if="typeof isLoadingModal !== 'undefined' && isLoadingModal">
                 <span class="d-flex align-items-center gap-2">
                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                     <span>Loading...</span>
